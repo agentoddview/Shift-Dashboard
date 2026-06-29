@@ -941,6 +941,20 @@ function FlowButton({
   );
 }
 
+function PreviewMessageButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-haspopup="dialog"
+      className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-white/14 bg-white/8 px-5 text-[17px] font-normal text-white outline-none transition duration-200 hover:border-white/24 hover:bg-white/12 active:scale-95 focus-visible:ring-2 focus-visible:ring-action-focus focus-visible:ring-offset-2 focus-visible:ring-offset-black sm:w-auto"
+    >
+      <SFSymbol name="note.text" className="h-5 w-5 text-action-dark" />
+      Preview Message
+    </button>
+  );
+}
+
 export function ScheduleShiftFlow({ theme, hostName = "Shift Supervisor", onCancel }: ScheduleShiftFlowProps) {
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [selectedGameId, setSelectedGameId] = useState<GameId | null>(null);
@@ -1139,8 +1153,15 @@ export function ScheduleShiftFlow({ theme, hostName = "Shift Supervisor", onCanc
 
             <div className="mt-8 border-t border-white/10 pt-5">
               {currentStep.id === "preview" ? (
-                <div className="flex flex-col gap-3 sm:items-end">
-                  <div className="relative flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:justify-end">
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                  <PreviewMessageButton
+                    onClick={() => {
+                      setActionNotice(null);
+                      setShowVoteInfo(false);
+                      setIsDiscordPreviewOpen(true);
+                    }}
+                  />
+                  <div className="relative flex w-full flex-col gap-3 sm:flex-row sm:justify-end lg:w-auto">
                     {showVoteInfo ? (
                       <div className="schedule-step-enter sm:absolute sm:bottom-full sm:right-24 sm:mb-3 sm:w-96">
                         <InfoCallout>
@@ -1149,18 +1170,6 @@ export function ScheduleShiftFlow({ theme, hostName = "Shift Supervisor", onCanc
                         </InfoCallout>
                       </div>
                     ) : null}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActionNotice(null);
-                        setShowVoteInfo(false);
-                        setIsDiscordPreviewOpen(true);
-                      }}
-                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/14 bg-white/8 px-5 text-[17px] font-normal text-white outline-none transition duration-200 hover:border-white/24 hover:bg-white/12 active:scale-95 focus-visible:ring-2 focus-visible:ring-action-focus focus-visible:ring-offset-2 focus-visible:ring-offset-black"
-                    >
-                      <SFSymbol name="note.text" className="h-5 w-5 text-action-dark" />
-                      Preview Discord Post
-                    </button>
                     <FlowButton onClick={onCancel}>Cancel</FlowButton>
                     <div className="flex gap-2">
                       <button
