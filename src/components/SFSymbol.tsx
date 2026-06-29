@@ -10,6 +10,7 @@ type SFSymbolProps = {
     | "clock"
     | "calendar"
     | "globe"
+    | "info.circle"
     | "map.pin"
     | "route"
     | "note.text"
@@ -110,6 +111,16 @@ export function SFSymbol({ name, className = "" }: SFSymbolProps) {
       <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className={className}>
         <path d="M8 14A6 6 0 1 0 8 2A6 6 0 0 0 8 14Z" stroke="currentColor" strokeWidth="1.45" />
         <path d="M2.4 8H13.6M8 2.2C9.45 3.65 10.2 5.55 10.2 8C10.2 10.45 9.45 12.35 8 13.8M8 2.2C6.55 3.65 5.8 5.55 5.8 8C5.8 10.45 6.55 12.35 8 13.8" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" />
+      </svg>
+    );
+  }
+
+  if (name === "info.circle") {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className={className}>
+        <path d="M8 14A6 6 0 1 0 8 2A6 6 0 0 0 8 14Z" stroke="currentColor" strokeWidth="1.45" />
+        <path d="M8 7.2V10.85" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" />
+        <path d="M8 5.2H8.01" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
       </svg>
     );
   }

@@ -46,6 +46,92 @@ function getTimezoneLabel(value: string) {
   return scheduleTimezones.find((timezone) => timezone.value === value)?.label ?? "Not selected";
 }
 
+function getTimeZoneOffsetMillis(timezone: string, dateValue: Date) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(dateValue);
+
+  const dateParts = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  const zonedAsUtc = Date.UTC(
+    Number(dateParts.year),
+    Number(dateParts.month) - 1,
+    Number(dateParts.day),
+    Number(dateParts.hour),
+    Number(dateParts.minute),
+    Number(dateParts.second),
+  );
+
+  return zonedAsUtc - dateValue.getTime();
+}
+
+function getScheduledDate(date: string, time: string, timezone: string) {
+  if (!date || !time || !timezone) {
+    return null;
+  }
+
+  const [year, month, day] = date.split("-").map(Number);
+  const [hour, minute] = time.split(":").map(Number);
+
+  if ([year, month, day, hour, minute].some((value) => Number.isNaN(value))) {
+    return null;
+  }
+
+  const utcGuess = new Date(Date.UTC(year, month - 1, day, hour, minute));
+  const firstOffset = getTimeZoneOffsetMillis(timezone, utcGuess);
+  const firstPass = new Date(utcGuess.getTime() - firstOffset);
+  const secondOffset = getTimeZoneOffsetMillis(timezone, firstPass);
+
+  return new Date(utcGuess.getTime() - secondOffset);
+}
+
+function formatRelativeTime(dateValue: Date) {
+  const diffMs = dateValue.getTime() - Date.now();
+  const absMs = Math.abs(diffMs);
+  const relativeFormatter = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+
+  if (absMs < 45_000) {
+    return "now";
+  }
+
+  const units = [
+    { unit: "year", ms: 365 * 24 * 60 * 60 * 1000 },
+    { unit: "month", ms: 30 * 24 * 60 * 60 * 1000 },
+    { unit: "week", ms: 7 * 24 * 60 * 60 * 1000 },
+    { unit: "day", ms: 24 * 60 * 60 * 1000 },
+    { unit: "hour", ms: 60 * 60 * 1000 },
+    { unit: "minute", ms: 60 * 1000 },
+  ] as const;
+
+  const matchingUnit = units.find((unit) => absMs >= unit.ms) ?? units[units.length - 1];
+  return relativeFormatter.format(Math.round(diffMs / matchingUnit.ms), matchingUnit.unit);
+}
+
+function getTimeSummary(date: string, time: string, timezone: string) {
+  const scheduledDate = getScheduledDate(date, time, timezone);
+
+  if (!scheduledDate) {
+    return null;
+  }
+
+  return {
+    timeLabel: new Intl.DateTimeFormat(undefined, {
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+      timeZone: timezone,
+    }).format(scheduledDate),
+    timezoneLabel: getTimezoneLabel(timezone),
+    relativeLabel: formatRelativeTime(scheduledDate),
+  };
+}
+
 function StepIcon({ icon }: { icon: IconName }) {
   return (
     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-action/14 text-action-dark">
@@ -164,40 +250,53 @@ function GameSelectionStep({
               type="button"
               onClick={() => onSelectGame(game)}
               className={[
-                "schedule-select-motion rounded-lg border p-4 text-left outline-none transition duration-200 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-action-focus",
+                "group schedule-select-motion relative min-h-64 overflow-hidden rounded-lg border text-left outline-none transition duration-200 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-action-focus",
                 selected
                   ? "border-action bg-action/14 text-white"
-                  : "border-white/10 bg-white/[0.04] text-white hover:border-white/22 hover:bg-white/[0.065]",
+                  : "border-white/10 bg-white/[0.04] text-white hover:border-white/22",
               ].join(" ")}
               aria-pressed={selected}
             >
-              <span className="flex items-start justify-between gap-4">
-                <span>
-                  <span className="block text-[17px] font-semibold">{game.name}</span>
-                  <span className="mt-2 block text-sm leading-6 text-white/58">{game.description}</span>
-                </span>
-                <span
-                  className={[
-                    "rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-normal transition duration-200",
-                    selected ? "bg-action text-white" : "bg-white/10 text-white/58",
-                  ].join(" ")}
-                >
-                  {selected ? "Selected" : `${game.routes.length} routes`}
-                </span>
-              </span>
+              <img
+                src={game.imageSrc}
+                alt=""
+                className="absolute inset-0 h-full w-full object-cover opacity-70 transition duration-300 group-hover:scale-[1.025] group-hover:opacity-80"
+                loading="lazy"
+              />
+              <span className="absolute inset-0 bg-gradient-to-t from-black/92 via-black/58 to-black/18" />
+              <span className="absolute inset-0 bg-black/12" />
 
-              <span className="mt-5 flex flex-wrap gap-2">
-                {game.routes.map((route) => (
+              <span className="relative flex min-h-64 flex-col justify-between p-4">
+                <span className="flex justify-end">
                   <span
-                    key={route}
                     className={[
-                      "rounded-full border px-3 py-1 text-xs font-semibold",
-                      selected ? "border-action/60 bg-action/18 text-white" : "border-white/10 bg-black/20 text-white/52",
+                      "rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-normal transition duration-200",
+                      selected ? "bg-action text-white" : "bg-black/48 text-white ring-1 ring-white/12 backdrop-blur-md",
                     ].join(" ")}
                   >
-                    {route}
+                    {selected ? "Selected" : `${game.routes.length} routes`}
                   </span>
-                ))}
+                </span>
+
+                <span className="block h-40">
+                  <span className="block text-[17px] font-semibold leading-6 text-white">{game.name}</span>
+                  <span className="mt-2 block max-w-72 text-sm leading-6 text-white/76">{game.description}</span>
+                  <span className="mt-4 flex flex-wrap gap-2">
+                    {game.routes.map((route) => (
+                      <span
+                        key={route}
+                        className={[
+                          "rounded-full border px-3 py-1 text-xs font-semibold backdrop-blur-md",
+                          selected
+                            ? "border-action/70 bg-action/24 text-white"
+                            : "border-white/14 bg-black/34 text-white/80",
+                        ].join(" ")}
+                      >
+                        {route}
+                      </span>
+                    ))}
+                  </span>
+                </span>
               </span>
             </button>
           );
@@ -306,6 +405,8 @@ function DateTimeStep({
   onTimeChange: (value: string) => void;
   onTimezoneChange: (value: string) => void;
 }) {
+  const timeSummary = getTimeSummary(date, time, timezone);
+
   return (
     <div className="space-y-6">
       <StepHeader icon="calendar" label="Shift Timing" title="Set date, time, and timezone">
@@ -349,6 +450,22 @@ function DateTimeStep({
           </select>
         </ScheduleField>
       </div>
+
+      {timeSummary ? (
+        <div className="rounded-lg border border-action/24 bg-action/10 p-4">
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-action text-white">
+              <SFSymbol name="clock" className="h-4 w-4" />
+            </span>
+            <div>
+              <p className="text-sm font-semibold text-white">
+                {timeSummary.timeLabel} {timeSummary.timezoneLabel}
+              </p>
+              <p className="mt-1 text-sm leading-6 text-white/62">This shift is {timeSummary.relativeLabel}.</p>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -386,10 +503,10 @@ function PreviewItem({ label, children }: { label: string; children: ReactNode }
 
 function InfoCallout({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-lg border border-action/30 bg-action/10 p-4 text-sm leading-6 text-white/74">
+    <div className="rounded-lg border border-action/30 bg-black/90 p-4 text-sm leading-6 text-white/74 shadow-none">
       <div className="flex items-start gap-3">
         <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-action text-white">
-          <SFSymbol name="checkmark" className="h-4 w-4" />
+          <SFSymbol name="info.circle" className="h-4 w-4" />
         </span>
         <div>
           <p className="font-semibold text-white">Vote before scheduling</p>
@@ -415,6 +532,8 @@ function ShiftPreviewStep({
   timezone: string;
   notes: string;
 }) {
+  const timeSummary = getTimeSummary(date, time, timezone);
+
   return (
     <div className="space-y-6 schedule-preview-enter">
       <StepHeader icon="checkmark" label="Final Review" title="Preview shift">
@@ -433,8 +552,19 @@ function ShiftPreviewStep({
           </div>
         </PreviewItem>
         <PreviewItem label="Date">{formatDate(date)}</PreviewItem>
-        <PreviewItem label="Time">{time}</PreviewItem>
-        <PreviewItem label="Timezone">{getTimezoneLabel(timezone)}</PreviewItem>
+        <PreviewItem label="Time">
+          {timeSummary ? (
+            <div>
+              <p>{timeSummary.timeLabel}</p>
+              <p className="mt-1 text-sm font-normal text-white/56">
+                {timeSummary.timezoneLabel} · {timeSummary.relativeLabel}
+              </p>
+            </div>
+          ) : (
+            "Not selected"
+          )}
+        </PreviewItem>
+        <PreviewItem label="Timezone">{timeSummary?.timezoneLabel ?? getTimezoneLabel(timezone)}</PreviewItem>
         <PreviewItem label="Notes">
           <p className={notes.trim() ? "font-normal text-white/82" : "font-normal text-white/42"}>
             {notes.trim() || "No notes added."}
@@ -487,6 +617,7 @@ export function ScheduleShiftFlow({ theme, onCancel }: ScheduleShiftFlowProps) {
   const [timezone, setTimezone] = useState("");
   const [notes, setNotes] = useState("");
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [showVoteInfo, setShowVoteInfo] = useState(false);
   const isLight = theme === "light";
 
   const currentStep = scheduleSteps[currentStepIndex];
@@ -530,6 +661,7 @@ export function ScheduleShiftFlow({ theme, onCancel }: ScheduleShiftFlowProps) {
     }
 
     setActionNotice(null);
+    setShowVoteInfo(false);
     setCurrentStepIndex(stepIndex);
   }
 
@@ -537,6 +669,7 @@ export function ScheduleShiftFlow({ theme, onCancel }: ScheduleShiftFlowProps) {
     setSelectedGameId(game.id);
     setSelectedRoutes([]);
     setActionNotice(null);
+    setShowVoteInfo(false);
   }
 
   function handleRouteToggle(route: string) {
@@ -546,6 +679,7 @@ export function ScheduleShiftFlow({ theme, onCancel }: ScheduleShiftFlowProps) {
         : [...currentRoutes, route],
     );
     setActionNotice(null);
+    setShowVoteInfo(false);
   }
 
   function handleNext() {
@@ -554,16 +688,19 @@ export function ScheduleShiftFlow({ theme, onCancel }: ScheduleShiftFlowProps) {
     }
 
     setActionNotice(null);
+    setShowVoteInfo(false);
     setCurrentStepIndex((index) => Math.min(index + 1, scheduleSteps.length - 1));
   }
 
   function handleBack() {
     setActionNotice(null);
+    setShowVoteInfo(false);
     setCurrentStepIndex((index) => Math.max(index - 1, 0));
   }
 
   function showDesignOnlyNotice(action: "Vote" | "Schedule") {
     setActionNotice(`${action} is coming soon. No backend request was sent.`);
+    setShowVoteInfo(false);
   }
 
   const validationMessage =
@@ -661,16 +798,34 @@ export function ScheduleShiftFlow({ theme, onCancel }: ScheduleShiftFlowProps) {
 
             <div className="mt-8 border-t border-white/10 pt-5">
               {currentStep.id === "preview" ? (
-                <div className="grid gap-4 lg:grid-cols-[1fr_auto] lg:items-end">
-                  <InfoCallout>
-                    Voting allows you to have a minimum shift count for attendance, and if you don't get enough votes
-                    for attendance before the date, the shift will not be hosted.
-                  </InfoCallout>
-                  <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
+                <div className="flex flex-col gap-3 sm:items-end">
+                  <div className="relative flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:justify-end">
+                    {showVoteInfo ? (
+                      <div className="schedule-step-enter sm:absolute sm:bottom-full sm:right-24 sm:mb-3 sm:w-96">
+                        <InfoCallout>
+                          Voting allows you to have a minimum shift count for attendance, and if you don't get enough
+                          votes for attendance before the date, the shift will not be hosted.
+                        </InfoCallout>
+                      </div>
+                    ) : null}
                     <FlowButton onClick={onCancel}>Cancel</FlowButton>
-                    <FlowButton variant="ghost" onClick={() => showDesignOnlyNotice("Vote")}>
-                      Vote
-                    </FlowButton>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActionNotice(null);
+                          setShowVoteInfo((value) => !value);
+                        }}
+                        className="inline-flex min-h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/14 bg-white/8 text-white outline-none transition duration-200 hover:border-action/60 hover:text-action-dark active:scale-95 focus-visible:ring-2 focus-visible:ring-action-focus focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+                        aria-expanded={showVoteInfo}
+                        aria-label="Show voting information"
+                      >
+                        <SFSymbol name="info.circle" className="h-5 w-5" />
+                      </button>
+                      <FlowButton variant="ghost" onClick={() => showDesignOnlyNotice("Vote")}>
+                        Vote
+                      </FlowButton>
+                    </div>
                     <FlowButton variant="primary" onClick={() => showDesignOnlyNotice("Schedule")}>
                       Schedule
                     </FlowButton>
