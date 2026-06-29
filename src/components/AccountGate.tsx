@@ -1,16 +1,22 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { fetchAccountUser, hasCompleteAccount, logoutAccount, type AccountUser } from "../auth";
-import { AccountSetup } from "./AccountSetup";
-import { DashboardShell } from "./DashboardShell";
+import { fetchAccountUser, logoutAccount, type AccountUser } from "../auth";
 
 type AccountGateProps = {
-  children: (props: { user: AccountUser; onLogout: () => Promise<void>; isLoggingOut: boolean }) => ReactNode;
+  children: (props: {
+    user: AccountUser | null;
+    accountError: string | null;
+    isAccountLoading: boolean;
+    isRefreshingAccount: boolean;
+    isLoggingOut: boolean;
+    onRefreshAccount: () => Promise<void>;
+    onLogout: () => Promise<void>;
+  }) => ReactNode;
 };
 
 export function AccountGate({ children }: AccountGateProps) {
   const [user, setUser] = useState<AccountUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isRetrying, setIsRetrying] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,14 +45,14 @@ export function AccountGate({ children }: AccountGateProps) {
     };
   }, []);
 
-  const handleRetry = useCallback(async () => {
-    setIsRetrying(true);
+  const handleRefresh = useCallback(async () => {
+    setIsRefreshing(true);
     try {
       await loadUser();
     } catch {
       setError("Account service could not be reached. Check the API deployment and try again.");
     } finally {
-      setIsRetrying(false);
+      setIsRefreshing(false);
     }
   }, [loadUser]);
 
@@ -60,25 +66,17 @@ export function AccountGate({ children }: AccountGateProps) {
     }
   }, [loadUser]);
 
-  if (isLoading) {
-    return (
-      <DashboardShell>
-        <main className="flex flex-1 items-center justify-center px-4 py-10">
-          <div className="rounded-lg border border-white/10 bg-black/42 px-5 py-4 text-sm text-white/68 backdrop-blur-xl">
-            Checking account...
-          </div>
-        </main>
-      </DashboardShell>
-    );
-  }
-
-  if (!hasCompleteAccount(user)) {
-    return (
-      <DashboardShell>
-        <AccountSetup user={user} error={error} isRetrying={isRetrying} onRetry={handleRetry} />
-      </DashboardShell>
-    );
-  }
-
-  return <>{children({ user: user as AccountUser, onLogout: handleLogout, isLoggingOut })}</>;
+  return (
+    <>
+      {children({
+        user,
+        accountError: error,
+        isAccountLoading: isLoading,
+        isRefreshingAccount: isRefreshing,
+        isLoggingOut,
+        onRefreshAccount: handleRefresh,
+        onLogout: handleLogout,
+      })}
+    </>
+  );
 }

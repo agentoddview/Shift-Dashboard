@@ -1,3 +1,4 @@
+import type { MouseEventHandler } from "react";
 import { SFSymbol } from "./SFSymbol";
 
 type RoleCardProps = {
@@ -8,6 +9,7 @@ type RoleCardProps = {
   href: string;
   status: string;
   className?: string;
+  onClick?: MouseEventHandler<HTMLAnchorElement>;
 };
 
 export function RoleCard({
@@ -18,10 +20,12 @@ export function RoleCard({
   href,
   status,
   className = "",
+  onClick,
 }: RoleCardProps) {
   return (
     <a
       href={href}
+      onClick={onClick}
       aria-label={`${actionLabel}: ${title}`}
       className={[
         "group relative flex h-96 overflow-hidden rounded-lg bg-tile-1 shadow-photo outline-none",
