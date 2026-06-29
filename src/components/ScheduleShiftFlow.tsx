@@ -553,7 +553,7 @@ function HostIdentity({
     <div className="flex min-w-0 items-center gap-3">
       <span
         className={[
-          "flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/14 bg-action/18 text-sm font-semibold text-white",
+          "announcement-avatar-shadow flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/14 bg-action/18 text-sm font-semibold text-white",
           avatarSize,
         ].join(" ")}
       >
@@ -713,46 +713,51 @@ function RenderedAnnouncementImagePreview({
         <img
           src={selectedGame.imageSrc}
           alt=""
-          className="absolute inset-0 h-full w-full object-cover opacity-42 blur-[1px]"
+          className="absolute inset-0 h-full w-full object-cover opacity-50 blur-[1px]"
         />
-        <div className="absolute inset-0 bg-gradient-to-br from-black/96 via-black/74 to-action/24" />
+        <div className="absolute inset-0 bg-gradient-to-br from-black/92 via-black/58 to-black/36" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/22" />
         <div className="relative min-h-[28rem] p-5 sm:p-6 lg:p-8">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-normal text-action-dark">New England Transit</p>
-              <h3 className="mt-2 max-w-xl text-4xl font-semibold tracking-normal text-white">Shift Announcement</h3>
-              <p className="mt-3 max-w-xl text-[17px] leading-7 text-white/68">
+              <p className="announcement-copy-shadow text-xs font-semibold uppercase tracking-normal text-action-dark">
+                New England Transit
+              </p>
+              <h3 className="announcement-title-shadow mt-2 max-w-xl text-4xl font-semibold tracking-normal text-white">
+                Shift Announcement
+              </h3>
+              <p className="announcement-copy-shadow mt-3 max-w-xl text-[17px] leading-7 text-white/88">
                 Private server operations are opening for attendance.
               </p>
             </div>
-            <div className="w-fit rounded-full border border-action/40 bg-action/16 px-4 py-2 text-sm font-semibold text-action-dark">
+            <div className="announcement-glass-shadow w-fit rounded-full border border-action/40 bg-black/32 px-4 py-2 text-sm font-semibold text-action-dark backdrop-blur-md">
               Upcoming
             </div>
           </div>
 
           <div className="mt-8 grid gap-3 md:grid-cols-3">
-            <div className="rounded-lg border border-white/10 bg-white/[0.06] p-4 backdrop-blur-md">
-              <p className="text-xs font-semibold uppercase tracking-normal text-white/42">Location</p>
+            <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/38 p-4 backdrop-blur-md">
+              <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Location</p>
               <p className="mt-2 text-lg font-semibold text-white">{selectedGame.name}</p>
             </div>
-            <div className="rounded-lg border border-white/10 bg-white/[0.06] p-4 backdrop-blur-md">
-              <p className="text-xs font-semibold uppercase tracking-normal text-white/42">Date</p>
+            <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/38 p-4 backdrop-blur-md">
+              <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Date</p>
               <p className="mt-2 text-lg font-semibold text-white">{formatDate(date)}</p>
             </div>
-            <div className="rounded-lg border border-white/10 bg-white/[0.06] p-4 backdrop-blur-md">
-              <p className="text-xs font-semibold uppercase tracking-normal text-white/42">Time</p>
+            <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/38 p-4 backdrop-blur-md">
+              <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Time</p>
               <p className="mt-2 text-lg font-semibold text-white">
                 {timeSummary ? timeSummary.timeLabel : "Time not selected"}
               </p>
-              <p className="mt-1 text-sm text-white/54">
+              <p className="mt-1 text-sm text-white/76">
                 {timeSummary ? `${timeSummary.timezoneLabel} · ${timeSummary.relativeLabel}` : getTimezoneLabel(timezone)}
               </p>
             </div>
           </div>
 
           <div className="mt-6 grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
-            <div className="rounded-lg border border-white/10 bg-black/34 p-5 backdrop-blur-md">
-              <p className="text-xs font-semibold uppercase tracking-normal text-white/42">Routes</p>
+            <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/44 p-5 backdrop-blur-md">
+              <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Routes</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {selectedRoutes.length > 0 ? (
                   selectedRoutes.map((route) => (
@@ -766,19 +771,19 @@ function RenderedAnnouncementImagePreview({
               </div>
             </div>
 
-            <div className="rounded-lg border border-white/10 bg-black/34 p-5 backdrop-blur-md">
-              <p className="text-xs font-semibold uppercase tracking-normal text-white/42">Host</p>
+            <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/44 p-5 backdrop-blur-md">
+              <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Host</p>
               <div className="mt-3">
                 <HostIdentity name={hostName} avatarUrl={hostAvatarUrl} />
               </div>
-              <p className="mt-5 text-xs font-semibold uppercase tracking-normal text-white/42">Notes</p>
-              <p className="mt-2 text-sm leading-6 text-white/70">{notesText}</p>
+              <p className="mt-5 text-xs font-semibold uppercase tracking-normal text-white/70">Notes</p>
+              <p className="mt-2 text-sm leading-6 text-white/82">{notesText}</p>
             </div>
           </div>
 
-          <div className="mt-6 flex flex-col gap-3 rounded-lg border border-action/30 bg-action/12 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="announcement-glass-shadow mt-6 flex flex-col gap-3 rounded-lg border border-action/34 bg-black/36 p-4 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
             <p className="text-[17px] font-semibold text-white">React if you plan on attending.</p>
-            <p className="text-sm text-white/62">Attendance vote open until the shift time.</p>
+            <p className="text-sm text-white/78">Attendance vote open until the shift time.</p>
           </div>
         </div>
       </div>
