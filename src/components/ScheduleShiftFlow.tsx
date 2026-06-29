@@ -32,17 +32,34 @@ const validationMessages: Record<Exclude<StepId, "notes" | "preview">, string> =
 const inputClassName =
   "min-h-11 w-full rounded-lg border border-white/10 bg-white/[0.04] px-4 text-[17px] text-white outline-none transition duration-200 placeholder:text-white/34 hover:border-white/18 focus:border-action focus:ring-2 focus:ring-action/25";
 
-function formatDate(value: string) {
+const mbtaLogoSrc = "/assets/mbta-t-logo.svg";
+
+function isMbtaGame(game: Game) {
+  return game.id.startsWith("mbta-");
+}
+
+function getDateDisplayParts(value: string) {
   if (!value) {
-    return "Not selected";
+    return {
+      weekday: "Not selected",
+      date: "Choose a date",
+    };
   }
 
-  return new Intl.DateTimeFormat(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(new Date(`${value}T00:00:00`));
+  const dateValue = new Date(`${value}T00:00:00`);
+
+  return {
+    weekday: new Intl.DateTimeFormat(undefined, { weekday: "long" }).format(dateValue),
+    date: new Intl.DateTimeFormat(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    }).format(dateValue),
+  };
+}
+
+function getSlotCount(routes: string[]) {
+  return routes.length;
 }
 
 function getTimezoneLabel(value: string) {
@@ -253,6 +270,7 @@ function GameSelectionStep({
       <div className="grid gap-3 lg:grid-cols-3">
         {scheduleGames.map((game) => {
           const selected = game.id === selectedGameId;
+          const showMbtaLogo = isMbtaGame(game);
 
           return (
             <button
@@ -277,7 +295,8 @@ function GameSelectionStep({
               <span className="absolute inset-0 bg-black/12" />
 
               <span className="relative flex min-h-64 flex-col justify-between p-4">
-                <span className="flex justify-end">
+                <span className="flex items-start justify-between gap-3">
+                  {showMbtaLogo ? <MbtaLogoBadge compact /> : <span aria-hidden="true" />}
                   <span
                     className={[
                       "rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-normal transition duration-200",
@@ -564,6 +583,68 @@ function HostIdentity({
   );
 }
 
+function MbtaLogoBadge({ compact = false }: { compact?: boolean }) {
+  return (
+    <span
+      className={[
+        "announcement-avatar-shadow flex shrink-0 items-center justify-center rounded-full border border-white/20 bg-white",
+        compact ? "h-8 w-8" : "h-11 w-11",
+      ].join(" ")}
+      aria-hidden="true"
+    >
+      <img src={mbtaLogoSrc} alt="" className={compact ? "h-7 w-7" : "h-10 w-10"} />
+    </span>
+  );
+}
+
+function DateDisplay({ value, large = false }: { value: string; large?: boolean }) {
+  const dateParts = getDateDisplayParts(value);
+
+  return (
+    <span className="block">
+      <span className={["block font-semibold text-white", large ? "text-2xl leading-none" : "text-[17px]"].join(" ")}>
+        {dateParts.weekday}
+      </span>
+      <span className={["mt-2 block font-semibold text-white/76", large ? "text-sm" : "text-sm"].join(" ")}>
+        {dateParts.date}
+      </span>
+    </span>
+  );
+}
+
+function SlotSummary({ selectedRoutes }: { selectedRoutes: string[] }) {
+  const slotCount = getSlotCount(selectedRoutes);
+  const routeLabel = slotCount === 1 ? "route" : "routes";
+
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      {[
+        { label: "Supervisor Slots", value: slotCount },
+        { label: "Transit Police Slots", value: slotCount },
+      ].map((slot) => (
+        <div key={slot.label} className="rounded-lg border border-white/10 bg-black/24 p-3">
+          <p className="text-xs font-semibold uppercase tracking-normal text-white/70">{slot.label}</p>
+          <p className="mt-1 text-2xl font-semibold leading-none text-white">{slot.value}</p>
+          <p className="mt-2 text-xs leading-5 text-white/68">
+            One slot for each selected route. {slotCount} {routeLabel} covered.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {selectedRoutes.length > 0 ? (
+              selectedRoutes.map((route) => (
+                <span key={`${slot.label}-${route}`} className="rounded-full border border-white/12 bg-white/[0.06] px-2.5 py-1 text-xs font-semibold text-white/82">
+                  {route}
+                </span>
+              ))
+            ) : (
+              <span className="text-xs text-white/42">No routes selected.</span>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function DiscordPreviewToggle({
   mode,
   onModeChange,
@@ -619,6 +700,8 @@ function DiscordEmbedPreview({
   const timeSummary = getTimeSummary(date, time, timezone);
   const notesText = notes.trim() || "No additional notes provided.";
   const routesText = selectedRoutes.length > 0 ? selectedRoutes.join(", ") : "No routes selected.";
+  const slotCount = getSlotCount(selectedRoutes);
+  const showMbtaLogo = isMbtaGame(selectedGame);
 
   return (
     <div className="rounded-lg border border-white/10 bg-[#313338] p-4 text-white">
@@ -642,9 +725,12 @@ function DiscordEmbedPreview({
           <div className="mt-3 overflow-hidden rounded-lg border border-white/10 bg-[#2b2d31]">
             <div className="border-l-4 border-action p-4">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div>
-                  <p className="text-sm font-semibold uppercase tracking-normal text-action-dark">Upcoming NET Shift</p>
-                  <h3 className="mt-1 text-xl font-semibold tracking-normal text-white">{selectedGame.name}</h3>
+                <div className="flex min-w-0 items-start gap-3">
+                  {showMbtaLogo ? <MbtaLogoBadge compact /> : null}
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold uppercase tracking-normal text-action-dark">Upcoming NET Shift</p>
+                    <h3 className="mt-1 text-xl font-semibold tracking-normal text-white">{selectedGame.name}</h3>
+                  </div>
                 </div>
                 <span className="w-fit rounded-full border border-action/40 bg-action/14 px-3 py-1 text-xs font-semibold uppercase tracking-normal text-action-dark">
                   Attendance Vote Open
@@ -653,7 +739,9 @@ function DiscordEmbedPreview({
 
               <div className="mt-5 grid gap-4 sm:grid-cols-2">
                 <DiscordField label="Location">{selectedGame.name}</DiscordField>
-                <DiscordField label="Date">{formatDate(date)}</DiscordField>
+                <DiscordField label="Date">
+                  <DateDisplay value={date} />
+                </DiscordField>
                 <DiscordField label="Time">
                   {timeSummary ? `${timeSummary.timeLabel} ${timeSummary.timezoneLabel}` : "Time not selected"}
                   {timeSummary ? <span className="block text-white/42">{timeSummary.relativeLabel}</span> : null}
@@ -662,6 +750,8 @@ function DiscordEmbedPreview({
                   <HostIdentity name={hostName} avatarUrl={hostAvatarUrl} size="sm" />
                 </DiscordField>
                 <DiscordField label="Routes">{routesText}</DiscordField>
+                <DiscordField label="Supervisor Slots">{slotCount} slots</DiscordField>
+                <DiscordField label="Transit Police Slots">{slotCount} slots</DiscordField>
               </div>
 
               <div className="mt-5 rounded-lg border border-white/8 bg-black/18 p-3">
@@ -701,6 +791,7 @@ function RenderedAnnouncementImagePreview({
 }) {
   const timeSummary = getTimeSummary(date, time, timezone);
   const notesText = notes.trim() || "No additional notes provided.";
+  const showMbtaLogo = isMbtaGame(selectedGame);
 
   return (
     <div className="rounded-lg border border-white/10 bg-black/44 p-3">
@@ -717,18 +808,21 @@ function RenderedAnnouncementImagePreview({
         />
         <div className="absolute inset-0 bg-gradient-to-br from-black/92 via-black/58 to-black/36" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/22" />
-        <div className="relative min-h-[28rem] p-5 sm:p-6 lg:p-8">
+        <div className="relative min-h-[34rem] p-5 sm:p-6 lg:p-8">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <p className="announcement-copy-shadow text-xs font-semibold uppercase tracking-normal text-action-dark">
-                New England Transit
-              </p>
-              <h3 className="announcement-title-shadow mt-2 max-w-xl text-4xl font-semibold tracking-normal text-white">
-                Shift Announcement
-              </h3>
-              <p className="announcement-copy-shadow mt-3 max-w-xl text-[17px] leading-7 text-white/88">
-                Private server operations are opening for attendance.
-              </p>
+            <div className="flex min-w-0 items-start gap-4">
+              {showMbtaLogo ? <MbtaLogoBadge /> : null}
+              <div className="min-w-0">
+                <p className="announcement-copy-shadow text-xs font-semibold uppercase tracking-normal text-action-dark">
+                  New England Transit
+                </p>
+                <h3 className="announcement-title-shadow mt-2 max-w-xl text-4xl font-semibold tracking-normal text-white">
+                  Shift Announcement
+                </h3>
+                <p className="announcement-copy-shadow mt-3 max-w-xl text-[17px] leading-7 text-white/88">
+                  Private server operations are opening for attendance.
+                </p>
+              </div>
             </div>
             <div className="announcement-glass-shadow w-fit rounded-full border border-action/40 bg-black/32 px-4 py-2 text-sm font-semibold text-action-dark backdrop-blur-md">
               Upcoming
@@ -742,7 +836,9 @@ function RenderedAnnouncementImagePreview({
             </div>
             <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/38 p-4 backdrop-blur-md">
               <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Date</p>
-              <p className="mt-2 text-lg font-semibold text-white">{formatDate(date)}</p>
+              <div className="mt-2">
+                <DateDisplay value={date} large />
+              </div>
             </div>
             <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/38 p-4 backdrop-blur-md">
               <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Time</p>
@@ -778,6 +874,23 @@ function RenderedAnnouncementImagePreview({
               </div>
               <p className="mt-5 text-xs font-semibold uppercase tracking-normal text-white/70">Notes</p>
               <p className="mt-2 text-sm leading-6 text-white/82">{notesText}</p>
+            </div>
+          </div>
+
+          <div className="announcement-glass-shadow mt-4 rounded-lg border border-white/14 bg-black/44 p-5 backdrop-blur-md">
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Slots</p>
+                <p className="mt-1 text-sm leading-6 text-white/76">
+                  Each selected route includes one supervisor slot and one Transit Police slot.
+                </p>
+              </div>
+              <p className="text-xs font-semibold uppercase tracking-normal text-action-dark">
+                {getSlotCount(selectedRoutes)} per team
+              </p>
+            </div>
+            <div className="mt-4">
+              <SlotSummary selectedRoutes={selectedRoutes} />
             </div>
           </div>
 
@@ -904,6 +1017,7 @@ function ShiftPreviewStep({
   notes: string;
 }) {
   const timeSummary = getTimeSummary(date, time, timezone);
+  const showMbtaLogo = isMbtaGame(selectedGame);
 
   return (
     <div className="space-y-6 schedule-preview-enter">
@@ -912,7 +1026,12 @@ function ShiftPreviewStep({
       </StepHeader>
 
       <div className="grid gap-3 md:grid-cols-2">
-        <PreviewItem label="Game">{selectedGame.name}</PreviewItem>
+        <PreviewItem label="Game">
+          <span className="flex items-center gap-3">
+            {showMbtaLogo ? <MbtaLogoBadge compact /> : null}
+            <span>{selectedGame.name}</span>
+          </span>
+        </PreviewItem>
         <PreviewItem label="Routes">
           <div className="flex flex-wrap gap-2">
             {selectedRoutes.map((route) => (
@@ -922,7 +1041,9 @@ function ShiftPreviewStep({
             ))}
           </div>
         </PreviewItem>
-        <PreviewItem label="Date">{formatDate(date)}</PreviewItem>
+        <PreviewItem label="Date">
+          <DateDisplay value={date} large />
+        </PreviewItem>
         <PreviewItem label="Time">
           {timeSummary ? (
             <div>
@@ -941,6 +1062,11 @@ function ShiftPreviewStep({
             {notes.trim() || "No notes added."}
           </p>
         </PreviewItem>
+        <div className="md:col-span-2">
+          <PreviewItem label="Slots">
+            <SlotSummary selectedRoutes={selectedRoutes} />
+          </PreviewItem>
+        </div>
       </div>
     </div>
   );
