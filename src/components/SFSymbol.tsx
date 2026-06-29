@@ -7,6 +7,7 @@ type SFSymbolProps = {
     | "gearshape"
     | "moon"
     | "sun.max"
+    | "clock"
     | "rectangle.portrait.and.arrow.right";
   className?: string;
 };
@@ -77,6 +78,15 @@ export function SFSymbol({ name, className = "" }: SFSymbolProps) {
       <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className={className}>
         <path d="M8 5A3 3 0 1 1 8 11A3 3 0 0 1 8 5Z" stroke="currentColor" strokeWidth="1.5" />
         <path d="M8 1.25V2.75M8 13.25V14.75M1.25 8H2.75M13.25 8H14.75M3.25 3.25L4.3 4.3M11.7 11.7L12.75 12.75M12.75 3.25L11.7 4.3M4.3 11.7L3.25 12.75" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" />
+      </svg>
+    );
+  }
+
+  if (name === "clock") {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className={className}>
+        <path d="M8 14A6 6 0 1 0 8 2A6 6 0 0 0 8 14Z" stroke="currentColor" strokeWidth="1.55" />
+        <path d="M8 4.75V8.2L10.35 9.65" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     );
   }

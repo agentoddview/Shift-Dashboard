@@ -3,14 +3,21 @@ import { hasCompleteAccount } from "./auth";
 import { AccountGate } from "./components/AccountGate";
 import { AuthDialog, type AuthDialogMode } from "./components/AuthDialog";
 import { DashboardShell } from "./components/DashboardShell";
+import { NoShiftPage } from "./components/NoShiftPage";
 import { RoleCard } from "./components/RoleCard";
 import { roles } from "./data/roles";
 
 const AUTH_DIALOG_STORAGE_KEY = "shiftDashboardAuthDialogMode";
+type Role = (typeof roles)[number];
+
+function findRoleFromHash() {
+  return roles.find((role) => role.href === window.location.hash) ?? null;
+}
 
 export default function App() {
   const [authDialogMode, setAuthDialogMode] = useState<AuthDialogMode>("login");
   const [isAuthDialogOpen, setIsAuthDialogOpen] = useState(false);
+  const [selectedRole, setSelectedRole] = useState<Role | null>(() => findRoleFromHash());
   const [theme, setTheme] = useState<"dark" | "light">("dark");
 
   useEffect(() => {
@@ -26,6 +33,20 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
 
+  useEffect(() => {
+    function syncSelectedRoleFromLocation() {
+      setSelectedRole(findRoleFromHash());
+    }
+
+    window.addEventListener("hashchange", syncSelectedRoleFromLocation);
+    window.addEventListener("popstate", syncSelectedRoleFromLocation);
+
+    return () => {
+      window.removeEventListener("hashchange", syncSelectedRoleFromLocation);
+      window.removeEventListener("popstate", syncSelectedRoleFromLocation);
+    };
+  }, []);
+
   return (
     <AccountGate>
       {({
@@ -39,10 +60,15 @@ export default function App() {
         const accountComplete = hasCompleteAccount(user);
         const accountMenuUser = user?.robloxUserId ? user : null;
 
-        function handleRoleClick(event: MouseEvent<HTMLAnchorElement>) {
-          if (accountComplete) return;
-
+        function handleRoleClick(event: MouseEvent<HTMLAnchorElement>, role: Role) {
           event.preventDefault();
+
+          if (accountComplete) {
+            setSelectedRole(role);
+            window.history.pushState(null, "", role.href);
+            return;
+          }
+
           setAuthDialogMode("login");
           setIsAuthDialogOpen(true);
         }
@@ -51,6 +77,13 @@ export default function App() {
           setAuthDialogMode("register");
           setIsAuthDialogOpen(true);
         }
+
+        function handleBackToRoles() {
+          setSelectedRole(null);
+          window.history.pushState(null, "", "#role-selection-title");
+        }
+
+        const showNoShiftPage = accountComplete && selectedRole;
 
         return (
           <DashboardShell
@@ -61,31 +94,40 @@ export default function App() {
             onThemeToggle={() => setTheme((value) => (value === "dark" ? "light" : "dark"))}
             onAccountSettings={handleAccountSettings}
           >
-            <main className="flex flex-1 items-center px-4 py-10 sm:px-6 lg:px-8">
-              <section className="mx-auto w-full max-w-6xl" aria-labelledby="role-selection-title">
-                <div className="mx-auto mb-8 max-w-2xl text-center">
-                  <p className="text-sm font-semibold uppercase tracking-normal text-action-dark">NetTransit command</p>
-                  <h1
-                    id="role-selection-title"
-                    className={[
-                      "mt-3 text-4xl font-semibold tracking-normal sm:text-5xl",
-                      theme === "light" ? "text-ink" : "text-white",
-                    ].join(" ")}
-                  >
-                    Select your shift role
-                  </h1>
-                  <p className={["mt-4 text-base leading-7 sm:text-[17px]", theme === "light" ? "text-ink/68" : "text-white/68"].join(" ")}>
-                    Open the workspace built for your current duty position across routes, fleet movement, and field response.
-                  </p>
-                </div>
+            {showNoShiftPage ? (
+              <NoShiftPage
+                roleTitle={selectedRole.title}
+                isSupervisor={selectedRole.title === "Supervisor"}
+                theme={theme}
+                onBack={handleBackToRoles}
+              />
+            ) : (
+              <main className="flex flex-1 items-center px-4 py-10 sm:px-6 lg:px-8">
+                <section className="mx-auto w-full max-w-6xl" aria-labelledby="role-selection-title">
+                  <div className="mx-auto mb-8 max-w-2xl text-center">
+                    <p className="text-sm font-semibold uppercase tracking-normal text-action-dark">NetTransit command</p>
+                    <h1
+                      id="role-selection-title"
+                      className={[
+                        "mt-3 text-4xl font-semibold tracking-normal sm:text-5xl",
+                        theme === "light" ? "text-ink" : "text-white",
+                      ].join(" ")}
+                    >
+                      Select your shift role
+                    </h1>
+                    <p className={["mt-4 text-base leading-7 sm:text-[17px]", theme === "light" ? "text-ink/68" : "text-white/68"].join(" ")}>
+                      Open the workspace built for your current duty position across routes, fleet movement, and field response.
+                    </p>
+                  </div>
 
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4 lg:gap-6">
-                  {roles.map((role) => (
-                    <RoleCard key={role.title} {...role} onClick={handleRoleClick} />
-                  ))}
-                </div>
-              </section>
-            </main>
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4 lg:gap-6">
+                    {roles.map((role) => (
+                      <RoleCard key={role.title} {...role} onClick={(event) => handleRoleClick(event, role)} />
+                    ))}
+                  </div>
+                </section>
+              </main>
+            )}
 
             <AuthDialog
               isOpen={isAuthDialogOpen}
