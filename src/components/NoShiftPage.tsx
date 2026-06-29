@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { SFSymbol } from "./SFSymbol";
 
 type NoShiftPageProps = {
@@ -6,10 +5,10 @@ type NoShiftPageProps = {
   isSupervisor: boolean;
   theme: "dark" | "light";
   onBack: () => void;
+  onScheduleShift: () => void;
 };
 
-export function NoShiftPage({ roleTitle, isSupervisor, theme, onBack }: NoShiftPageProps) {
-  const [showPlaceholder, setShowPlaceholder] = useState(false);
+export function NoShiftPage({ roleTitle, isSupervisor, theme, onBack, onScheduleShift }: NoShiftPageProps) {
   const isLight = theme === "light";
 
   return (
@@ -72,24 +71,13 @@ export function NoShiftPage({ roleTitle, isSupervisor, theme, onBack }: NoShiftP
           {isSupervisor ? (
             <button
               type="button"
-              onClick={() => setShowPlaceholder(true)}
+              onClick={onScheduleShift}
               className="inline-flex min-h-11 items-center justify-center rounded-full bg-action px-5 text-[17px] font-normal text-white outline-none transition duration-200 hover:bg-action-focus active:scale-95 focus-visible:ring-2 focus-visible:ring-action-focus focus-visible:ring-offset-2 focus-visible:ring-offset-black"
             >
               Start a shift
             </button>
           ) : null}
         </div>
-
-        {showPlaceholder ? (
-          <p
-            className={[
-              "mx-auto mt-4 max-w-md rounded-lg border px-4 py-3 text-sm",
-              isLight ? "border-black/10 bg-white/70 text-ink/64" : "border-white/10 bg-white/[0.04] text-white/64",
-            ].join(" ")}
-          >
-            Shift start controls are not connected yet.
-          </p>
-        ) : null}
       </section>
     </main>
   );

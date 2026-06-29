@@ -8,6 +8,11 @@ type SFSymbolProps = {
     | "moon"
     | "sun.max"
     | "clock"
+    | "calendar"
+    | "globe"
+    | "map.pin"
+    | "route"
+    | "note.text"
     | "rectangle.portrait.and.arrow.right";
   className?: string;
 };
@@ -87,6 +92,51 @@ export function SFSymbol({ name, className = "" }: SFSymbolProps) {
       <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className={className}>
         <path d="M8 14A6 6 0 1 0 8 2A6 6 0 0 0 8 14Z" stroke="currentColor" strokeWidth="1.55" />
         <path d="M8 4.75V8.2L10.35 9.65" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+
+  if (name === "calendar") {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className={className}>
+        <path d="M3.75 3.25H12.25A1.5 1.5 0 0 1 13.75 4.75V12.25A1.5 1.5 0 0 1 12.25 13.75H3.75A1.5 1.5 0 0 1 2.25 12.25V4.75A1.5 1.5 0 0 1 3.75 3.25Z" stroke="currentColor" strokeWidth="1.45" />
+        <path d="M5 1.75V4.25M11 1.75V4.25M2.5 6.25H13.5" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" />
+      </svg>
+    );
+  }
+
+  if (name === "globe") {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className={className}>
+        <path d="M8 14A6 6 0 1 0 8 2A6 6 0 0 0 8 14Z" stroke="currentColor" strokeWidth="1.45" />
+        <path d="M2.4 8H13.6M8 2.2C9.45 3.65 10.2 5.55 10.2 8C10.2 10.45 9.45 12.35 8 13.8M8 2.2C6.55 3.65 5.8 5.55 5.8 8C5.8 10.45 6.55 12.35 8 13.8" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" />
+      </svg>
+    );
+  }
+
+  if (name === "map.pin") {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className={className}>
+        <path d="M8 8.35A1.85 1.85 0 1 0 8 4.65A1.85 1.85 0 0 0 8 8.35Z" stroke="currentColor" strokeWidth="1.45" />
+        <path d="M12.4 6.55C12.4 10.05 8 14.25 8 14.25S3.6 10.05 3.6 6.55A4.4 4.4 0 0 1 12.4 6.55Z" stroke="currentColor" strokeWidth="1.45" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+
+  if (name === "route") {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className={className}>
+        <path d="M4 4.2A1.7 1.7 0 1 0 4 7.6A1.7 1.7 0 0 0 4 4.2ZM12 8.4A1.7 1.7 0 1 0 12 11.8A1.7 1.7 0 0 0 12 8.4Z" stroke="currentColor" strokeWidth="1.35" />
+        <path d="M5.55 5.9H8.7C10 5.9 10.9 6.65 10.9 7.75C10.9 8.85 10 9.6 8.7 9.6H7.3C6 9.6 5.1 10.35 5.1 11.45" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" />
+      </svg>
+    );
+  }
+
+  if (name === "note.text") {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className={className}>
+        <path d="M3.25 2.5H10L12.75 5.25V13.5H3.25V2.5Z" stroke="currentColor" strokeWidth="1.45" strokeLinejoin="round" />
+        <path d="M10 2.7V5.25H12.55M5.35 7.25H10.65M5.35 9.45H10.65M5.35 11.65H8.7" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     );
   }

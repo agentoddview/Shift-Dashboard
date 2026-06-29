@@ -5,6 +5,7 @@ import { AuthDialog, type AuthDialogMode } from "./components/AuthDialog";
 import { DashboardShell } from "./components/DashboardShell";
 import { NoShiftPage } from "./components/NoShiftPage";
 import { RoleCard } from "./components/RoleCard";
+import { ScheduleShiftPage } from "./components/ScheduleShiftPage";
 import { roles } from "./data/roles";
 
 const AUTH_DIALOG_STORAGE_KEY = "shiftDashboardAuthDialogMode";
@@ -18,6 +19,7 @@ export default function App() {
   const [authDialogMode, setAuthDialogMode] = useState<AuthDialogMode>("login");
   const [isAuthDialogOpen, setIsAuthDialogOpen] = useState(false);
   const [selectedRole, setSelectedRole] = useState<Role | null>(() => findRoleFromHash());
+  const [isSchedulingShift, setIsSchedulingShift] = useState(false);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
 
   useEffect(() => {
@@ -36,6 +38,9 @@ export default function App() {
   useEffect(() => {
     function syncSelectedRoleFromLocation() {
       setSelectedRole(findRoleFromHash());
+      if (window.location.hash !== "#schedule-shift") {
+        setIsSchedulingShift(false);
+      }
     }
 
     window.addEventListener("hashchange", syncSelectedRoleFromLocation);
@@ -65,6 +70,7 @@ export default function App() {
 
           if (accountComplete) {
             setSelectedRole(role);
+            setIsSchedulingShift(false);
             window.history.pushState(null, "", role.href);
             return;
           }
@@ -80,9 +86,21 @@ export default function App() {
 
         function handleBackToRoles() {
           setSelectedRole(null);
+          setIsSchedulingShift(false);
           window.history.pushState(null, "", "#role-selection-title");
         }
 
+        function handleOpenScheduleShift() {
+          setIsSchedulingShift(true);
+          window.history.pushState(null, "", "#schedule-shift");
+        }
+
+        function handleCancelScheduleShift() {
+          setIsSchedulingShift(false);
+          window.history.pushState(null, "", selectedRole?.href ?? "#supervisor");
+        }
+
+        const showSchedulePage = accountComplete && selectedRole?.title === "Supervisor" && isSchedulingShift;
         const showNoShiftPage = accountComplete && selectedRole;
 
         return (
@@ -94,12 +112,15 @@ export default function App() {
             onThemeToggle={() => setTheme((value) => (value === "dark" ? "light" : "dark"))}
             onAccountSettings={handleAccountSettings}
           >
-            {showNoShiftPage ? (
+            {showSchedulePage ? (
+              <ScheduleShiftPage theme={theme} onCancel={handleCancelScheduleShift} />
+            ) : showNoShiftPage ? (
               <NoShiftPage
                 roleTitle={selectedRole.title}
                 isSupervisor={selectedRole.title === "Supervisor"}
                 theme={theme}
                 onBack={handleBackToRoles}
+                onScheduleShift={handleOpenScheduleShift}
               />
             ) : (
               <main className="flex flex-1 items-center px-4 py-10 sm:px-6 lg:px-8">
