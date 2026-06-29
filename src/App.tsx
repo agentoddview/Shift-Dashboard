@@ -102,6 +102,13 @@ export default function App() {
 
         const showSchedulePage = accountComplete && selectedRole?.title === "Supervisor" && isSchedulingShift;
         const showNoShiftPage = accountComplete && selectedRole;
+        const shiftHostName =
+          user?.displayName ||
+          user?.username ||
+          user?.discord?.serverDisplayName ||
+          user?.discord?.globalName ||
+          user?.discord?.username ||
+          "Shift Supervisor";
 
         return (
           <DashboardShell
@@ -113,7 +120,7 @@ export default function App() {
             onAccountSettings={handleAccountSettings}
           >
             {showSchedulePage ? (
-              <ScheduleShiftFlow theme={theme} onCancel={handleCancelScheduleShift} />
+              <ScheduleShiftFlow theme={theme} hostName={shiftHostName} onCancel={handleCancelScheduleShift} />
             ) : showNoShiftPage ? (
               <NoShiftPage
                 roleTitle={selectedRole.title}

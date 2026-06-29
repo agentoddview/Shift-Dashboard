@@ -4,6 +4,7 @@ import { SFSymbol } from "./SFSymbol";
 
 type ScheduleShiftFlowProps = {
   theme: "dark" | "light";
+  hostName?: string;
   onCancel: () => void;
 };
 
@@ -11,6 +12,7 @@ type Game = (typeof scheduleGames)[number];
 type GameId = Game["id"];
 type IconName = Parameters<typeof SFSymbol>[0]["name"];
 type StepId = (typeof scheduleSteps)[number]["id"];
+type DiscordPreviewMode = "image" | "embed";
 
 const scheduleSteps = [
   { id: "game", label: "Game", title: "Select Game", icon: "map.pin" },
@@ -130,6 +132,13 @@ function getTimeSummary(date: string, time: string, timezone: string) {
     timezoneLabel: getTimezoneLabel(timezone),
     relativeLabel: formatRelativeTime(scheduledDate),
   };
+}
+
+function getGeneratedTimestamp() {
+  return new Intl.DateTimeFormat(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date());
 }
 
 function StepIcon({ icon }: { icon: IconName }) {
@@ -517,6 +526,330 @@ function InfoCallout({ children }: { children: ReactNode }) {
   );
 }
 
+function DiscordField({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <p className="text-xs font-semibold uppercase tracking-normal text-white/38">{label}</p>
+      <div className="mt-1 text-sm leading-6 text-white/86">{children}</div>
+    </div>
+  );
+}
+
+function DiscordPreviewToggle({
+  mode,
+  onModeChange,
+}: {
+  mode: DiscordPreviewMode;
+  onModeChange: (mode: DiscordPreviewMode) => void;
+}) {
+  return (
+    <div className="grid grid-cols-2 rounded-full border border-white/10 bg-white/[0.04] p-1">
+      {[
+        { id: "image", label: "Image Preview" },
+        { id: "embed", label: "Embed Preview" },
+      ].map((option) => {
+        const selected = option.id === mode;
+
+        return (
+          <button
+            key={option.id}
+            type="button"
+            onClick={() => onModeChange(option.id as DiscordPreviewMode)}
+            className={[
+              "min-h-10 rounded-full px-4 text-sm font-semibold outline-none transition duration-200 active:scale-95 focus-visible:ring-2 focus-visible:ring-action-focus",
+              selected ? "bg-action text-white" : "text-white/58 hover:bg-white/8 hover:text-white",
+            ].join(" ")}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function DiscordEmbedPreview({
+  selectedGame,
+  selectedRoutes,
+  date,
+  time,
+  timezone,
+  notes,
+  hostName,
+}: {
+  selectedGame: Game;
+  selectedRoutes: string[];
+  date: string;
+  time: string;
+  timezone: string;
+  notes: string;
+  hostName: string;
+}) {
+  const timeSummary = getTimeSummary(date, time, timezone);
+  const notesText = notes.trim() || "No additional notes provided.";
+  const routesText = selectedRoutes.length > 0 ? selectedRoutes.join(", ") : "No routes selected.";
+
+  return (
+    <div className="rounded-lg border border-white/10 bg-[#313338] p-4 text-white">
+      <div className="flex items-start gap-3">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-action text-sm font-semibold text-white">
+          NET
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm font-semibold text-white">NET Shift Control</p>
+            <span className="rounded bg-[#5865f2] px-1.5 py-0.5 text-[10px] font-semibold uppercase leading-none text-white">
+              Bot
+            </span>
+            <span className="text-xs text-white/42">Today at {getGeneratedTimestamp()}</span>
+          </div>
+
+          <p className="mt-2 text-sm leading-6 text-white/78">
+            Upcoming private server shift is ready for attendance. React if you plan on attending.
+          </p>
+
+          <div className="mt-3 overflow-hidden rounded-lg border border-white/10 bg-[#2b2d31]">
+            <div className="border-l-4 border-action p-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <p className="text-sm font-semibold uppercase tracking-normal text-action-dark">Upcoming NET Shift</p>
+                  <h3 className="mt-1 text-xl font-semibold tracking-normal text-white">{selectedGame.name}</h3>
+                </div>
+                <span className="w-fit rounded-full border border-action/40 bg-action/14 px-3 py-1 text-xs font-semibold uppercase tracking-normal text-action-dark">
+                  Attendance Vote Open
+                </span>
+              </div>
+
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                <DiscordField label="Location">{selectedGame.name}</DiscordField>
+                <DiscordField label="Date">{formatDate(date)}</DiscordField>
+                <DiscordField label="Time">
+                  {timeSummary ? `${timeSummary.timeLabel} ${timeSummary.timezoneLabel}` : "Time not selected"}
+                  {timeSummary ? <span className="block text-white/42">{timeSummary.relativeLabel}</span> : null}
+                </DiscordField>
+                <DiscordField label="Host">{hostName}</DiscordField>
+                <DiscordField label="Routes">{routesText}</DiscordField>
+                <DiscordField label="Buses on duty">To be assigned</DiscordField>
+              </div>
+
+              <div className="mt-5 rounded-lg border border-white/8 bg-black/18 p-3">
+                <p className="text-xs font-semibold uppercase tracking-normal text-white/38">Notes</p>
+                <p className="mt-1 text-sm leading-6 text-white/78">{notesText}</p>
+              </div>
+
+              <div className="mt-4 border-t border-white/10 pt-3 text-xs leading-5 text-white/46">
+                React if you plan on attending. Final bus assignments will be posted before staging.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RenderedAnnouncementImagePreview({
+  selectedGame,
+  selectedRoutes,
+  date,
+  time,
+  timezone,
+  notes,
+  hostName,
+}: {
+  selectedGame: Game;
+  selectedRoutes: string[];
+  date: string;
+  time: string;
+  timezone: string;
+  notes: string;
+  hostName: string;
+}) {
+  const timeSummary = getTimeSummary(date, time, timezone);
+  const notesText = notes.trim() || "No additional notes provided.";
+
+  return (
+    <div className="rounded-lg border border-white/10 bg-black/44 p-3">
+      <div className="mb-3 flex items-center justify-between gap-3 px-1">
+        <p className="text-xs font-semibold uppercase tracking-normal text-white/42">Rendered image preview</p>
+        <p className="text-xs text-white/42">Bot-generated announcement asset</p>
+      </div>
+
+      <div className="relative overflow-hidden rounded-lg border border-white/10 bg-black">
+        <img
+          src={selectedGame.imageSrc}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover opacity-42 blur-[1px]"
+        />
+        <div className="absolute inset-0 bg-gradient-to-br from-black/96 via-black/74 to-action/24" />
+        <div className="relative min-h-[28rem] p-5 sm:p-6 lg:p-8">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-normal text-action-dark">New England Transit</p>
+              <h3 className="mt-2 max-w-xl text-4xl font-semibold tracking-normal text-white">Shift Announcement</h3>
+              <p className="mt-3 max-w-xl text-[17px] leading-7 text-white/68">
+                Private server operations are opening for attendance.
+              </p>
+            </div>
+            <div className="w-fit rounded-full border border-action/40 bg-action/16 px-4 py-2 text-sm font-semibold text-action-dark">
+              Upcoming
+            </div>
+          </div>
+
+          <div className="mt-8 grid gap-3 md:grid-cols-3">
+            <div className="rounded-lg border border-white/10 bg-white/[0.06] p-4 backdrop-blur-md">
+              <p className="text-xs font-semibold uppercase tracking-normal text-white/42">Location</p>
+              <p className="mt-2 text-lg font-semibold text-white">{selectedGame.name}</p>
+            </div>
+            <div className="rounded-lg border border-white/10 bg-white/[0.06] p-4 backdrop-blur-md">
+              <p className="text-xs font-semibold uppercase tracking-normal text-white/42">Date</p>
+              <p className="mt-2 text-lg font-semibold text-white">{formatDate(date)}</p>
+            </div>
+            <div className="rounded-lg border border-white/10 bg-white/[0.06] p-4 backdrop-blur-md">
+              <p className="text-xs font-semibold uppercase tracking-normal text-white/42">Time</p>
+              <p className="mt-2 text-lg font-semibold text-white">
+                {timeSummary ? timeSummary.timeLabel : "Time not selected"}
+              </p>
+              <p className="mt-1 text-sm text-white/54">
+                {timeSummary ? `${timeSummary.timezoneLabel} · ${timeSummary.relativeLabel}` : getTimezoneLabel(timezone)}
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-6 grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
+            <div className="rounded-lg border border-white/10 bg-black/34 p-5 backdrop-blur-md">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-normal text-white/42">Routes</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {selectedRoutes.length > 0 ? (
+                      selectedRoutes.map((route) => (
+                        <span key={route} className="rounded-full bg-action px-3 py-1 text-sm font-semibold text-white">
+                          {route}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-sm text-white/54">No routes selected.</span>
+                    )}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-white/10 bg-white/[0.05] px-4 py-3">
+                  <p className="text-xs font-semibold uppercase tracking-normal text-white/42">Buses on duty</p>
+                  <p className="mt-1 text-sm font-semibold text-white">To be assigned</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-white/10 bg-black/34 p-5 backdrop-blur-md">
+              <p className="text-xs font-semibold uppercase tracking-normal text-white/42">Host</p>
+              <p className="mt-2 text-lg font-semibold text-white">{hostName}</p>
+              <p className="mt-4 text-xs font-semibold uppercase tracking-normal text-white/42">Notes</p>
+              <p className="mt-2 text-sm leading-6 text-white/70">{notesText}</p>
+            </div>
+          </div>
+
+          <div className="mt-6 flex flex-col gap-3 rounded-lg border border-action/30 bg-action/12 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-[17px] font-semibold text-white">React if you plan on attending.</p>
+            <p className="text-sm text-white/62">Attendance vote open until the shift time.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DiscordAnnouncementPreviewModal({
+  selectedGame,
+  selectedRoutes,
+  date,
+  time,
+  timezone,
+  notes,
+  hostName,
+  mode,
+  onModeChange,
+  onClose,
+}: {
+  selectedGame: Game;
+  selectedRoutes: string[];
+  date: string;
+  time: string;
+  timezone: string;
+  notes: string;
+  hostName: string;
+  mode: DiscordPreviewMode;
+  onModeChange: (mode: DiscordPreviewMode) => void;
+  onClose: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/72 px-4 py-6 backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="discord-preview-title">
+      <div className="schedule-modal-enter max-h-[calc(100vh-3rem)] w-full max-w-6xl overflow-y-auto rounded-lg border border-white/10 bg-[#070b14]">
+        <div className="sticky top-0 z-10 border-b border-white/10 bg-[#070b14]/92 p-4 backdrop-blur-xl sm:p-5">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-normal text-action-dark">Discord announcement preview</p>
+              <h2 id="discord-preview-title" className="mt-2 text-2xl font-semibold tracking-normal text-white">
+                Preview bot announcement
+              </h2>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-white/58">
+                Design-only mockup of how the selected shift could appear in the announcement channel.
+              </p>
+            </div>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <DiscordPreviewToggle mode={mode} onModeChange={onModeChange} />
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex min-h-11 w-11 items-center justify-center rounded-full border border-white/14 bg-white/8 text-white outline-none transition duration-200 hover:border-white/24 hover:bg-white/12 active:scale-95 focus-visible:ring-2 focus-visible:ring-action-focus"
+                aria-label="Close Discord preview"
+              >
+                <SFSymbol name="xmark" className="h-5 w-5" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid gap-4 p-4 sm:p-5 lg:grid-cols-[0.34fr_0.66fr]">
+          <aside className="rounded-lg border border-white/10 bg-white/[0.035] p-4">
+            <p className="text-xs font-semibold uppercase tracking-normal text-white/42">Post data</p>
+            <div className="mt-4 space-y-4">
+              <DiscordField label="Channel">#shift-announcements</DiscordField>
+              <DiscordField label="Bot">NET Shift Control</DiscordField>
+              <DiscordField label="Host">{hostName}</DiscordField>
+              <DiscordField label="Status">Attendance Vote Open</DiscordField>
+              <DiscordField label="Buses on duty">To be assigned</DiscordField>
+            </div>
+          </aside>
+
+          <div key={mode} className="schedule-step-enter min-w-0">
+            {mode === "image" ? (
+              <RenderedAnnouncementImagePreview
+                selectedGame={selectedGame}
+                selectedRoutes={selectedRoutes}
+                date={date}
+                time={time}
+                timezone={timezone}
+                notes={notes}
+                hostName={hostName}
+              />
+            ) : (
+              <DiscordEmbedPreview
+                selectedGame={selectedGame}
+                selectedRoutes={selectedRoutes}
+                date={date}
+                time={time}
+                timezone={timezone}
+                notes={notes}
+                hostName={hostName}
+              />
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ShiftPreviewStep({
   selectedGame,
   selectedRoutes,
@@ -608,7 +941,7 @@ function FlowButton({
   );
 }
 
-export function ScheduleShiftFlow({ theme, onCancel }: ScheduleShiftFlowProps) {
+export function ScheduleShiftFlow({ theme, hostName = "Shift Supervisor", onCancel }: ScheduleShiftFlowProps) {
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [selectedGameId, setSelectedGameId] = useState<GameId | null>(null);
   const [selectedRoutes, setSelectedRoutes] = useState<string[]>([]);
@@ -618,6 +951,8 @@ export function ScheduleShiftFlow({ theme, onCancel }: ScheduleShiftFlowProps) {
   const [notes, setNotes] = useState("");
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [showVoteInfo, setShowVoteInfo] = useState(false);
+  const [isDiscordPreviewOpen, setIsDiscordPreviewOpen] = useState(false);
+  const [discordPreviewMode, setDiscordPreviewMode] = useState<DiscordPreviewMode>("image");
   const isLight = theme === "light";
 
   const currentStep = scheduleSteps[currentStepIndex];
@@ -662,6 +997,7 @@ export function ScheduleShiftFlow({ theme, onCancel }: ScheduleShiftFlowProps) {
 
     setActionNotice(null);
     setShowVoteInfo(false);
+    setIsDiscordPreviewOpen(false);
     setCurrentStepIndex(stepIndex);
   }
 
@@ -670,6 +1006,7 @@ export function ScheduleShiftFlow({ theme, onCancel }: ScheduleShiftFlowProps) {
     setSelectedRoutes([]);
     setActionNotice(null);
     setShowVoteInfo(false);
+    setIsDiscordPreviewOpen(false);
   }
 
   function handleRouteToggle(route: string) {
@@ -680,6 +1017,7 @@ export function ScheduleShiftFlow({ theme, onCancel }: ScheduleShiftFlowProps) {
     );
     setActionNotice(null);
     setShowVoteInfo(false);
+    setIsDiscordPreviewOpen(false);
   }
 
   function handleNext() {
@@ -689,18 +1027,21 @@ export function ScheduleShiftFlow({ theme, onCancel }: ScheduleShiftFlowProps) {
 
     setActionNotice(null);
     setShowVoteInfo(false);
+    setIsDiscordPreviewOpen(false);
     setCurrentStepIndex((index) => Math.min(index + 1, scheduleSteps.length - 1));
   }
 
   function handleBack() {
     setActionNotice(null);
     setShowVoteInfo(false);
+    setIsDiscordPreviewOpen(false);
     setCurrentStepIndex((index) => Math.max(index - 1, 0));
   }
 
   function showDesignOnlyNotice(action: "Vote" | "Schedule") {
     setActionNotice(`${action} is coming soon. No backend request was sent.`);
     setShowVoteInfo(false);
+    setIsDiscordPreviewOpen(false);
   }
 
   const validationMessage =
@@ -808,6 +1149,18 @@ export function ScheduleShiftFlow({ theme, onCancel }: ScheduleShiftFlowProps) {
                         </InfoCallout>
                       </div>
                     ) : null}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActionNotice(null);
+                        setShowVoteInfo(false);
+                        setIsDiscordPreviewOpen(true);
+                      }}
+                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/14 bg-white/8 px-5 text-[17px] font-normal text-white outline-none transition duration-200 hover:border-white/24 hover:bg-white/12 active:scale-95 focus-visible:ring-2 focus-visible:ring-action-focus focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+                    >
+                      <SFSymbol name="note.text" className="h-5 w-5 text-action-dark" />
+                      Preview Discord Post
+                    </button>
                     <FlowButton onClick={onCancel}>Cancel</FlowButton>
                     <div className="flex gap-2">
                       <button
@@ -855,6 +1208,21 @@ export function ScheduleShiftFlow({ theme, onCancel }: ScheduleShiftFlowProps) {
           </div>
         </div>
       </section>
+
+      {isDiscordPreviewOpen && selectedGame ? (
+        <DiscordAnnouncementPreviewModal
+          selectedGame={selectedGame}
+          selectedRoutes={selectedRoutes}
+          date={date}
+          time={time}
+          timezone={timezone}
+          notes={notes}
+          hostName={hostName}
+          mode={discordPreviewMode}
+          onModeChange={setDiscordPreviewMode}
+          onClose={() => setIsDiscordPreviewOpen(false)}
+        />
+      ) : null}
     </main>
   );
 }
