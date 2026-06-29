@@ -5,6 +5,7 @@ import { SFSymbol } from "./SFSymbol";
 type ScheduleShiftFlowProps = {
   theme: "dark" | "light";
   hostName?: string;
+  hostAvatarUrl?: string | null;
   onCancel: () => void;
 };
 
@@ -535,6 +536,34 @@ function DiscordField({ label, children }: { label: string; children: ReactNode 
   );
 }
 
+function HostIdentity({
+  name,
+  avatarUrl,
+  size = "md",
+}: {
+  name: string;
+  avatarUrl?: string | null;
+  size?: "sm" | "md";
+}) {
+  const initials = name.trim().slice(0, 1).toUpperCase() || "H";
+  const avatarSize = size === "sm" ? "h-8 w-8" : "h-11 w-11";
+  const nameSize = size === "sm" ? "text-sm" : "text-lg";
+
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <span
+        className={[
+          "flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/14 bg-action/18 text-sm font-semibold text-white",
+          avatarSize,
+        ].join(" ")}
+      >
+        {avatarUrl ? <img src={avatarUrl} alt="" className="h-full w-full object-cover" /> : initials}
+      </span>
+      <span className={["min-w-0 truncate font-semibold text-white", nameSize].join(" ")}>{name}</span>
+    </div>
+  );
+}
+
 function DiscordPreviewToggle({
   mode,
   onModeChange,
@@ -576,6 +605,7 @@ function DiscordEmbedPreview({
   timezone,
   notes,
   hostName,
+  hostAvatarUrl,
 }: {
   selectedGame: Game;
   selectedRoutes: string[];
@@ -584,6 +614,7 @@ function DiscordEmbedPreview({
   timezone: string;
   notes: string;
   hostName: string;
+  hostAvatarUrl?: string | null;
 }) {
   const timeSummary = getTimeSummary(date, time, timezone);
   const notesText = notes.trim() || "No additional notes provided.";
@@ -627,9 +658,10 @@ function DiscordEmbedPreview({
                   {timeSummary ? `${timeSummary.timeLabel} ${timeSummary.timezoneLabel}` : "Time not selected"}
                   {timeSummary ? <span className="block text-white/42">{timeSummary.relativeLabel}</span> : null}
                 </DiscordField>
-                <DiscordField label="Host">{hostName}</DiscordField>
+                <DiscordField label="Host">
+                  <HostIdentity name={hostName} avatarUrl={hostAvatarUrl} size="sm" />
+                </DiscordField>
                 <DiscordField label="Routes">{routesText}</DiscordField>
-                <DiscordField label="Buses on duty">To be assigned</DiscordField>
               </div>
 
               <div className="mt-5 rounded-lg border border-white/8 bg-black/18 p-3">
@@ -638,7 +670,7 @@ function DiscordEmbedPreview({
               </div>
 
               <div className="mt-4 border-t border-white/10 pt-3 text-xs leading-5 text-white/46">
-                React if you plan on attending. Final bus assignments will be posted before staging.
+                React if you plan on attending. Final staging details will be posted before the shift.
               </div>
             </div>
           </div>
@@ -656,6 +688,7 @@ function RenderedAnnouncementImagePreview({
   timezone,
   notes,
   hostName,
+  hostAvatarUrl,
 }: {
   selectedGame: Game;
   selectedRoutes: string[];
@@ -664,6 +697,7 @@ function RenderedAnnouncementImagePreview({
   timezone: string;
   notes: string;
   hostName: string;
+  hostAvatarUrl?: string | null;
 }) {
   const timeSummary = getTimeSummary(date, time, timezone);
   const notesText = notes.trim() || "No additional notes provided.";
@@ -718,32 +752,26 @@ function RenderedAnnouncementImagePreview({
 
           <div className="mt-6 grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
             <div className="rounded-lg border border-white/10 bg-black/34 p-5 backdrop-blur-md">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-normal text-white/42">Routes</p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {selectedRoutes.length > 0 ? (
-                      selectedRoutes.map((route) => (
-                        <span key={route} className="rounded-full bg-action px-3 py-1 text-sm font-semibold text-white">
-                          {route}
-                        </span>
-                      ))
-                    ) : (
-                      <span className="text-sm text-white/54">No routes selected.</span>
-                    )}
-                  </div>
-                </div>
-                <div className="rounded-lg border border-white/10 bg-white/[0.05] px-4 py-3">
-                  <p className="text-xs font-semibold uppercase tracking-normal text-white/42">Buses on duty</p>
-                  <p className="mt-1 text-sm font-semibold text-white">To be assigned</p>
-                </div>
+              <p className="text-xs font-semibold uppercase tracking-normal text-white/42">Routes</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {selectedRoutes.length > 0 ? (
+                  selectedRoutes.map((route) => (
+                    <span key={route} className="rounded-full bg-action px-3 py-1 text-sm font-semibold text-white">
+                      {route}
+                    </span>
+                  ))
+                ) : (
+                  <span className="text-sm text-white/54">No routes selected.</span>
+                )}
               </div>
             </div>
 
             <div className="rounded-lg border border-white/10 bg-black/34 p-5 backdrop-blur-md">
               <p className="text-xs font-semibold uppercase tracking-normal text-white/42">Host</p>
-              <p className="mt-2 text-lg font-semibold text-white">{hostName}</p>
-              <p className="mt-4 text-xs font-semibold uppercase tracking-normal text-white/42">Notes</p>
+              <div className="mt-3">
+                <HostIdentity name={hostName} avatarUrl={hostAvatarUrl} />
+              </div>
+              <p className="mt-5 text-xs font-semibold uppercase tracking-normal text-white/42">Notes</p>
               <p className="mt-2 text-sm leading-6 text-white/70">{notesText}</p>
             </div>
           </div>
@@ -766,6 +794,7 @@ function DiscordAnnouncementPreviewModal({
   timezone,
   notes,
   hostName,
+  hostAvatarUrl,
   mode,
   onModeChange,
   onClose,
@@ -777,6 +806,7 @@ function DiscordAnnouncementPreviewModal({
   timezone: string;
   notes: string;
   hostName: string;
+  hostAvatarUrl?: string | null;
   mode: DiscordPreviewMode;
   onModeChange: (mode: DiscordPreviewMode) => void;
   onClose: () => void;
@@ -815,9 +845,10 @@ function DiscordAnnouncementPreviewModal({
             <div className="mt-4 space-y-4">
               <DiscordField label="Channel">#shift-announcements</DiscordField>
               <DiscordField label="Bot">NET Shift Control</DiscordField>
-              <DiscordField label="Host">{hostName}</DiscordField>
+              <DiscordField label="Host">
+                <HostIdentity name={hostName} avatarUrl={hostAvatarUrl} size="sm" />
+              </DiscordField>
               <DiscordField label="Status">Attendance Vote Open</DiscordField>
-              <DiscordField label="Buses on duty">To be assigned</DiscordField>
             </div>
           </aside>
 
@@ -831,6 +862,7 @@ function DiscordAnnouncementPreviewModal({
                 timezone={timezone}
                 notes={notes}
                 hostName={hostName}
+                hostAvatarUrl={hostAvatarUrl}
               />
             ) : (
               <DiscordEmbedPreview
@@ -841,6 +873,7 @@ function DiscordAnnouncementPreviewModal({
                 timezone={timezone}
                 notes={notes}
                 hostName={hostName}
+                hostAvatarUrl={hostAvatarUrl}
               />
             )}
           </div>
@@ -955,7 +988,12 @@ function PreviewMessageButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-export function ScheduleShiftFlow({ theme, hostName = "Shift Supervisor", onCancel }: ScheduleShiftFlowProps) {
+export function ScheduleShiftFlow({
+  theme,
+  hostName = "Shift Supervisor",
+  hostAvatarUrl = null,
+  onCancel,
+}: ScheduleShiftFlowProps) {
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [selectedGameId, setSelectedGameId] = useState<GameId | null>(null);
   const [selectedRoutes, setSelectedRoutes] = useState<string[]>([]);
@@ -1227,6 +1265,7 @@ export function ScheduleShiftFlow({ theme, hostName = "Shift Supervisor", onCanc
           timezone={timezone}
           notes={notes}
           hostName={hostName}
+          hostAvatarUrl={hostAvatarUrl}
           mode={discordPreviewMode}
           onModeChange={setDiscordPreviewMode}
           onClose={() => setIsDiscordPreviewOpen(false)}

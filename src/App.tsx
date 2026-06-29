@@ -109,6 +109,7 @@ export default function App() {
           user?.discord?.globalName ||
           user?.discord?.username ||
           "Shift Supervisor";
+        const shiftHostAvatarUrl = user?.discord?.avatarUrl ?? null;
 
         return (
           <DashboardShell
@@ -120,7 +121,12 @@ export default function App() {
             onAccountSettings={handleAccountSettings}
           >
             {showSchedulePage ? (
-              <ScheduleShiftFlow theme={theme} hostName={shiftHostName} onCancel={handleCancelScheduleShift} />
+              <ScheduleShiftFlow
+                theme={theme}
+                hostName={shiftHostName}
+                hostAvatarUrl={shiftHostAvatarUrl}
+                onCancel={handleCancelScheduleShift}
+              />
             ) : showNoShiftPage ? (
               <NoShiftPage
                 roleTitle={selectedRole.title}
