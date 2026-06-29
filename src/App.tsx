@@ -5,7 +5,7 @@ import { AuthDialog, type AuthDialogMode } from "./components/AuthDialog";
 import { DashboardShell } from "./components/DashboardShell";
 import { NoShiftPage } from "./components/NoShiftPage";
 import { RoleCard } from "./components/RoleCard";
-import { ScheduleShiftPage } from "./components/ScheduleShiftPage";
+import { ScheduleShiftFlow } from "./components/ScheduleShiftFlow";
 import { roles } from "./data/roles";
 
 const AUTH_DIALOG_STORAGE_KEY = "shiftDashboardAuthDialogMode";
@@ -113,7 +113,7 @@ export default function App() {
             onAccountSettings={handleAccountSettings}
           >
             {showSchedulePage ? (
-              <ScheduleShiftPage theme={theme} onCancel={handleCancelScheduleShift} />
+              <ScheduleShiftFlow theme={theme} onCancel={handleCancelScheduleShift} />
             ) : showNoShiftPage ? (
               <NoShiftPage
                 roleTitle={selectedRole.title}

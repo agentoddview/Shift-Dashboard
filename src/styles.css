@@ -33,3 +33,39 @@ body {
 img {
   display: block;
 }
+
+@keyframes schedule-step-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.995);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes schedule-preview-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.schedule-step-enter {
+  animation: schedule-step-enter 190ms ease-out both;
+}
+
+.schedule-preview-enter {
+  animation: schedule-preview-enter 220ms ease-out both;
+}
+
+.schedule-select-motion {
+  will-change: transform, border-color, background-color;
+}

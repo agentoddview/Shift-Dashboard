@@ -1,0 +1,705 @@
+import { useMemo, useState, type ReactNode } from "react";
+import { scheduleGames, scheduleTimezones } from "../data/schedule";
+import { SFSymbol } from "./SFSymbol";
+
+type ScheduleShiftFlowProps = {
+  theme: "dark" | "light";
+  onCancel: () => void;
+};
+
+type Game = (typeof scheduleGames)[number];
+type GameId = Game["id"];
+type IconName = Parameters<typeof SFSymbol>[0]["name"];
+type StepId = (typeof scheduleSteps)[number]["id"];
+
+const scheduleSteps = [
+  { id: "game", label: "Game", title: "Select Game", icon: "map.pin" },
+  { id: "routes", label: "Routes", title: "Select Routes", icon: "route" },
+  { id: "time", label: "Time", title: "Set Time", icon: "calendar" },
+  { id: "notes", label: "Notes", title: "Add Notes", icon: "note.text" },
+  { id: "preview", label: "Preview", title: "Preview Shift", icon: "checkmark" },
+] as const;
+
+const validationMessages: Record<Exclude<StepId, "notes" | "preview">, string> = {
+  game: "Select a game to continue.",
+  routes: "Select at least one route to continue.",
+  time: "Select a date, time, and timezone to continue.",
+};
+
+const inputClassName =
+  "min-h-11 w-full rounded-lg border border-white/10 bg-white/[0.04] px-4 text-[17px] text-white outline-none transition duration-200 placeholder:text-white/34 hover:border-white/18 focus:border-action focus:ring-2 focus:ring-action/25";
+
+function formatDate(value: string) {
+  if (!value) {
+    return "Not selected";
+  }
+
+  return new Intl.DateTimeFormat(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date(`${value}T00:00:00`));
+}
+
+function getTimezoneLabel(value: string) {
+  return scheduleTimezones.find((timezone) => timezone.value === value)?.label ?? "Not selected";
+}
+
+function StepIcon({ icon }: { icon: IconName }) {
+  return (
+    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-action/14 text-action-dark">
+      <SFSymbol name={icon} className="h-5 w-5" />
+    </span>
+  );
+}
+
+function StepHeader({
+  icon,
+  label,
+  title,
+  children,
+}: {
+  icon: IconName;
+  label: string;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+      <StepIcon icon={icon} />
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-normal text-action-dark">{label}</p>
+        <h2 className="mt-2 text-2xl font-semibold tracking-normal text-white sm:text-3xl">{title}</h2>
+        <p className="mt-3 max-w-2xl text-sm leading-6 text-white/62 sm:text-[17px] sm:leading-7">{children}</p>
+      </div>
+    </div>
+  );
+}
+
+function StepIndicator({
+  currentStep,
+  completedSteps,
+  canVisitStep,
+  onStepSelect,
+}: {
+  currentStep: StepId;
+  completedSteps: Set<StepId>;
+  canVisitStep: (stepIndex: number) => boolean;
+  onStepSelect: (stepIndex: number) => void;
+}) {
+  const currentIndex = scheduleSteps.findIndex((step) => step.id === currentStep);
+
+  return (
+    <div className="rounded-lg border border-white/10 bg-black/36 p-3 backdrop-blur-xl">
+      <ol className="grid gap-2 md:grid-cols-5" aria-label="Schedule progress">
+        {scheduleSteps.map((step, index) => {
+          const isActive = index === currentIndex;
+          const isComplete = completedSteps.has(step.id);
+          const isReachable = canVisitStep(index);
+
+          return (
+            <li key={step.id}>
+              <button
+                type="button"
+                onClick={() => onStepSelect(index)}
+                disabled={!isReachable}
+                className={[
+                  "group flex min-h-14 w-full items-center gap-3 rounded-lg border px-3 text-left outline-none transition duration-200 focus-visible:ring-2 focus-visible:ring-action-focus",
+                  isActive
+                    ? "border-action bg-action/14 text-white"
+                    : isComplete
+                      ? "border-white/14 bg-white/[0.06] text-white hover:border-white/24 hover:bg-white/[0.08]"
+                      : "border-white/8 bg-white/[0.03] text-white/48",
+                  isReachable ? "active:scale-[0.99]" : "cursor-not-allowed opacity-55",
+                ].join(" ")}
+              >
+                <span
+                  className={[
+                    "flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition duration-200",
+                    isActive || isComplete
+                      ? "border-action bg-action text-white"
+                      : "border-white/12 bg-white/[0.04] text-white/42",
+                  ].join(" ")}
+                >
+                  {isComplete && !isActive ? (
+                    <SFSymbol name="checkmark" className="h-4 w-4" />
+                  ) : (
+                    <SFSymbol name={step.icon} className="h-4 w-4" />
+                  )}
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-xs font-semibold uppercase tracking-normal text-white/44">Step {index + 1}</span>
+                  <span className="block truncate text-sm font-semibold">{step.label}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+function GameSelectionStep({
+  selectedGameId,
+  onSelectGame,
+}: {
+  selectedGameId: GameId | null;
+  onSelectGame: (game: Game) => void;
+}) {
+  return (
+    <div className="space-y-6">
+      <StepHeader icon="map.pin" label="Supervisor Tools" title="Select a game">
+        Choose the game that will host this private server shift. Route choices update from this selection.
+      </StepHeader>
+
+      <div className="grid gap-3 lg:grid-cols-3">
+        {scheduleGames.map((game) => {
+          const selected = game.id === selectedGameId;
+
+          return (
+            <button
+              key={game.id}
+              type="button"
+              onClick={() => onSelectGame(game)}
+              className={[
+                "schedule-select-motion rounded-lg border p-4 text-left outline-none transition duration-200 active:scale-[0.985] focus-visible:ring-2 focus-visible:ring-action-focus",
+                selected
+                  ? "border-action bg-action/14 text-white"
+                  : "border-white/10 bg-white/[0.04] text-white hover:border-white/22 hover:bg-white/[0.065]",
+              ].join(" ")}
+              aria-pressed={selected}
+            >
+              <span className="flex items-start justify-between gap-4">
+                <span>
+                  <span className="block text-[17px] font-semibold">{game.name}</span>
+                  <span className="mt-2 block text-sm leading-6 text-white/58">{game.description}</span>
+                </span>
+                <span
+                  className={[
+                    "rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-normal transition duration-200",
+                    selected ? "bg-action text-white" : "bg-white/10 text-white/58",
+                  ].join(" ")}
+                >
+                  {selected ? "Selected" : `${game.routes.length} routes`}
+                </span>
+              </span>
+
+              <span className="mt-5 flex flex-wrap gap-2">
+                {game.routes.map((route) => (
+                  <span
+                    key={route}
+                    className={[
+                      "rounded-full border px-3 py-1 text-xs font-semibold",
+                      selected ? "border-action/60 bg-action/18 text-white" : "border-white/10 bg-black/20 text-white/52",
+                    ].join(" ")}
+                  >
+                    {route}
+                  </span>
+                ))}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function RouteChip({
+  route,
+  selected,
+  onToggle,
+}: {
+  route: string;
+  selected: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      className={[
+        "schedule-select-motion inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold outline-none transition duration-200 active:scale-95 focus-visible:ring-2 focus-visible:ring-action-focus",
+        selected
+          ? "border-action bg-action text-white"
+          : "border-white/12 bg-white/[0.04] text-white/74 hover:border-white/24 hover:bg-white/[0.075]",
+      ].join(" ")}
+      aria-pressed={selected}
+    >
+      {selected ? <SFSymbol name="checkmark" className="h-4 w-4" /> : null}
+      {route}
+    </button>
+  );
+}
+
+function RouteSelectionStep({
+  selectedGame,
+  selectedRoutes,
+  onToggleRoute,
+}: {
+  selectedGame: Game;
+  selectedRoutes: string[];
+  onToggleRoute: (route: string) => void;
+}) {
+  return (
+    <div className="space-y-6">
+      <StepHeader icon="route" label={selectedGame.name} title="Select routes">
+        Select one or more routes to include in the shift. These routes will be shown in the final preview.
+      </StepHeader>
+
+      <div className="rounded-lg border border-white/10 bg-white/[0.035] p-4 sm:p-5">
+        <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm font-semibold text-white/82">Available routes</p>
+          <p className="text-sm text-white/48">
+            {selectedRoutes.length} selected
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {selectedGame.routes.map((route) => (
+            <RouteChip
+              key={route}
+              route={route}
+              selected={selectedRoutes.includes(route)}
+              onToggle={() => onToggleRoute(route)}
+            />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ScheduleField({
+  icon,
+  label,
+  children,
+}: {
+  icon: IconName;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <label className="block rounded-lg border border-white/10 bg-white/[0.035] p-4 transition duration-200 focus-within:border-action/60 focus-within:bg-white/[0.05]">
+      <span className="mb-3 flex items-center gap-2 text-sm font-semibold text-white/82">
+        <SFSymbol name={icon} className="h-4 w-4 text-action-dark" />
+        {label}
+      </span>
+      {children}
+    </label>
+  );
+}
+
+function DateTimeStep({
+  date,
+  time,
+  timezone,
+  onDateChange,
+  onTimeChange,
+  onTimezoneChange,
+}: {
+  date: string;
+  time: string;
+  timezone: string;
+  onDateChange: (value: string) => void;
+  onTimeChange: (value: string) => void;
+  onTimezoneChange: (value: string) => void;
+}) {
+  return (
+    <div className="space-y-6">
+      <StepHeader icon="calendar" label="Shift Timing" title="Set date, time, and timezone">
+        Pick the exact schedule window. Timezone is explicit so attendance expectations are clear.
+      </StepHeader>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <ScheduleField icon="calendar" label="Day">
+          <input
+            className={inputClassName}
+            type="date"
+            value={date}
+            onInput={(event) => onDateChange(event.currentTarget.value)}
+            onChange={(event) => onDateChange(event.target.value)}
+          />
+        </ScheduleField>
+        <ScheduleField icon="clock" label="Time">
+          <input
+            className={inputClassName}
+            type="time"
+            value={time}
+            onInput={(event) => onTimeChange(event.currentTarget.value)}
+            onChange={(event) => onTimeChange(event.target.value)}
+          />
+        </ScheduleField>
+        <ScheduleField icon="globe" label="Timezone">
+          <select
+            className={inputClassName}
+            value={timezone}
+            onInput={(event) => onTimezoneChange(event.currentTarget.value)}
+            onChange={(event) => onTimezoneChange(event.target.value)}
+          >
+            <option value="" disabled>
+              Choose timezone
+            </option>
+            {scheduleTimezones.map((timeZone) => (
+              <option key={timeZone.value} value={timeZone.value}>
+                {timeZone.label}
+              </option>
+            ))}
+          </select>
+        </ScheduleField>
+      </div>
+    </div>
+  );
+}
+
+function NotesStep({ notes, onNotesChange }: { notes: string; onNotesChange: (value: string) => void }) {
+  return (
+    <div className="space-y-6">
+      <StepHeader icon="note.text" label="Shift Context" title="Add optional notes">
+        Add details operators, dispatchers, or supervisors should know before the shift begins.
+      </StepHeader>
+
+      <label className="block rounded-lg border border-white/10 bg-white/[0.035] p-4 transition duration-200 focus-within:border-action/60 focus-within:bg-white/[0.05]">
+        <span className="mb-3 block text-sm font-semibold text-white/82">Notes</span>
+        <textarea
+          className={`${inputClassName} min-h-40 resize-y py-3 leading-7`}
+          value={notes}
+          onInput={(event) => onNotesChange(event.currentTarget.value)}
+          onChange={(event) => onNotesChange(event.target.value)}
+          placeholder="Add details for operators, dispatchers, or supervisors..."
+        />
+        <span className="mt-3 block text-sm text-white/44">Optional. You can continue without adding notes.</span>
+      </label>
+    </div>
+  );
+}
+
+function PreviewItem({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="rounded-lg border border-white/10 bg-white/[0.035] p-4">
+      <p className="text-xs font-semibold uppercase tracking-normal text-white/42">{label}</p>
+      <div className="mt-2 text-[17px] font-semibold leading-7 text-white">{children}</div>
+    </div>
+  );
+}
+
+function InfoCallout({ children }: { children: ReactNode }) {
+  return (
+    <div className="rounded-lg border border-action/30 bg-action/10 p-4 text-sm leading-6 text-white/74">
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-action text-white">
+          <SFSymbol name="checkmark" className="h-4 w-4" />
+        </span>
+        <div>
+          <p className="font-semibold text-white">Vote before scheduling</p>
+          <p className="mt-1">{children}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ShiftPreviewStep({
+  selectedGame,
+  selectedRoutes,
+  date,
+  time,
+  timezone,
+  notes,
+}: {
+  selectedGame: Game;
+  selectedRoutes: string[];
+  date: string;
+  time: string;
+  timezone: string;
+  notes: string;
+}) {
+  return (
+    <div className="space-y-6 schedule-preview-enter">
+      <StepHeader icon="checkmark" label="Final Review" title="Preview shift">
+        Confirm the shift plan before choosing whether to collect attendance votes or schedule it later.
+      </StepHeader>
+
+      <div className="grid gap-3 md:grid-cols-2">
+        <PreviewItem label="Game">{selectedGame.name}</PreviewItem>
+        <PreviewItem label="Routes">
+          <div className="flex flex-wrap gap-2">
+            {selectedRoutes.map((route) => (
+              <span key={route} className="rounded-full bg-action px-3 py-1 text-sm text-white">
+                {route}
+              </span>
+            ))}
+          </div>
+        </PreviewItem>
+        <PreviewItem label="Date">{formatDate(date)}</PreviewItem>
+        <PreviewItem label="Time">{time}</PreviewItem>
+        <PreviewItem label="Timezone">{getTimezoneLabel(timezone)}</PreviewItem>
+        <PreviewItem label="Notes">
+          <p className={notes.trim() ? "font-normal text-white/82" : "font-normal text-white/42"}>
+            {notes.trim() || "No notes added."}
+          </p>
+        </PreviewItem>
+      </div>
+    </div>
+  );
+}
+
+function FlowButton({
+  children,
+  variant = "secondary",
+  disabled = false,
+  onClick,
+}: {
+  children: ReactNode;
+  variant?: "primary" | "secondary" | "ghost";
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  const variants = {
+    primary: "border-action bg-action text-white hover:bg-action-focus",
+    secondary: "border-white/14 bg-white/8 text-white hover:border-white/24 hover:bg-white/12",
+    ghost: "border-action bg-transparent text-action-dark hover:bg-action hover:text-white",
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={[
+        "inline-flex min-h-11 items-center justify-center rounded-full border px-5 text-[17px] font-normal outline-none transition duration-200 active:scale-95 focus-visible:ring-2 focus-visible:ring-action-focus focus-visible:ring-offset-2 focus-visible:ring-offset-black",
+        variants[variant],
+        disabled ? "cursor-not-allowed opacity-45 hover:bg-white/8 hover:text-white" : "",
+      ].join(" ")}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function ScheduleShiftFlow({ theme, onCancel }: ScheduleShiftFlowProps) {
+  const [currentStepIndex, setCurrentStepIndex] = useState(0);
+  const [selectedGameId, setSelectedGameId] = useState<GameId | null>(null);
+  const [selectedRoutes, setSelectedRoutes] = useState<string[]>([]);
+  const [date, setDate] = useState("");
+  const [time, setTime] = useState("");
+  const [timezone, setTimezone] = useState("");
+  const [notes, setNotes] = useState("");
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const isLight = theme === "light";
+
+  const currentStep = scheduleSteps[currentStepIndex];
+  const selectedGame = useMemo(
+    () => scheduleGames.find((game) => game.id === selectedGameId) ?? null,
+    [selectedGameId],
+  );
+
+  const completedSteps = useMemo(() => {
+    const completed = new Set<StepId>();
+    if (selectedGame) completed.add("game");
+    if (selectedRoutes.length > 0) completed.add("routes");
+    if (date && time && timezone) completed.add("time");
+    if (currentStepIndex > 3 || notes.trim()) completed.add("notes");
+    if (currentStepIndex === 4) completed.add("preview");
+    return completed;
+  }, [currentStepIndex, date, notes, selectedGame, selectedRoutes.length, time, timezone]);
+
+  function isStepCompleteForGate(stepId: StepId) {
+    if (stepId === "game") return Boolean(selectedGame);
+    if (stepId === "routes") return selectedRoutes.length > 0;
+    if (stepId === "time") return Boolean(date && time && timezone);
+    return true;
+  }
+
+  function canVisitStep(stepIndex: number) {
+    if (stepIndex <= currentStepIndex) {
+      return true;
+    }
+
+    return scheduleSteps.slice(0, stepIndex).every((step) => isStepCompleteForGate(step.id));
+  }
+
+  function canContinueCurrentStep() {
+    return isStepCompleteForGate(currentStep.id);
+  }
+
+  function handleStepSelect(stepIndex: number) {
+    if (!canVisitStep(stepIndex)) {
+      return;
+    }
+
+    setActionNotice(null);
+    setCurrentStepIndex(stepIndex);
+  }
+
+  function handleGameSelect(game: Game) {
+    setSelectedGameId(game.id);
+    setSelectedRoutes([]);
+    setActionNotice(null);
+  }
+
+  function handleRouteToggle(route: string) {
+    setSelectedRoutes((currentRoutes) =>
+      currentRoutes.includes(route)
+        ? currentRoutes.filter((currentRoute) => currentRoute !== route)
+        : [...currentRoutes, route],
+    );
+    setActionNotice(null);
+  }
+
+  function handleNext() {
+    if (!canContinueCurrentStep()) {
+      return;
+    }
+
+    setActionNotice(null);
+    setCurrentStepIndex((index) => Math.min(index + 1, scheduleSteps.length - 1));
+  }
+
+  function handleBack() {
+    setActionNotice(null);
+    setCurrentStepIndex((index) => Math.max(index - 1, 0));
+  }
+
+  function showDesignOnlyNotice(action: "Vote" | "Schedule") {
+    setActionNotice(`${action} is coming soon. No backend request was sent.`);
+  }
+
+  const validationMessage =
+    currentStep.id === "game" || currentStep.id === "routes" || currentStep.id === "time"
+      ? validationMessages[currentStep.id]
+      : null;
+
+  return (
+    <main className="flex flex-1 px-4 py-8 sm:px-6 lg:px-8">
+      <section className="mx-auto w-full max-w-6xl" aria-labelledby="schedule-shift-title">
+        <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-normal text-action-dark">Supervisor Tools</p>
+            <h1
+              id="schedule-shift-title"
+              className={[
+                "mt-3 text-4xl font-semibold tracking-normal sm:text-5xl",
+                isLight ? "text-ink" : "text-white",
+              ].join(" ")}
+            >
+              Schedule a Shift
+            </h1>
+            <p className={["mt-4 max-w-2xl text-[17px] leading-7", isLight ? "text-ink/68" : "text-white/68"].join(" ")}>
+              Complete each section, then review the shift plan before choosing a design-only action.
+            </p>
+          </div>
+          <div className="w-fit rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-sm text-white/62">
+            Design preview only
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          <StepIndicator
+            currentStep={currentStep.id}
+            completedSteps={completedSteps}
+            canVisitStep={canVisitStep}
+            onStepSelect={handleStepSelect}
+          />
+
+          <div className="rounded-lg border border-white/10 bg-black/42 p-5 backdrop-blur-xl sm:p-6 lg:p-8">
+            <div key={currentStep.id} className="schedule-step-enter">
+              {currentStep.id === "game" ? (
+                <GameSelectionStep selectedGameId={selectedGameId} onSelectGame={handleGameSelect} />
+              ) : null}
+
+              {currentStep.id === "routes" && selectedGame ? (
+                <RouteSelectionStep
+                  selectedGame={selectedGame}
+                  selectedRoutes={selectedRoutes}
+                  onToggleRoute={handleRouteToggle}
+                />
+              ) : null}
+
+              {currentStep.id === "time" ? (
+                <DateTimeStep
+                  date={date}
+                  time={time}
+                  timezone={timezone}
+                  onDateChange={(value) => {
+                    setDate(value);
+                    setActionNotice(null);
+                  }}
+                  onTimeChange={(value) => {
+                    setTime(value);
+                    setActionNotice(null);
+                  }}
+                  onTimezoneChange={(value) => {
+                    setTimezone(value);
+                    setActionNotice(null);
+                  }}
+                />
+              ) : null}
+
+              {currentStep.id === "notes" ? (
+                <NotesStep
+                  notes={notes}
+                  onNotesChange={(value) => {
+                    setNotes(value);
+                    setActionNotice(null);
+                  }}
+                />
+              ) : null}
+
+              {currentStep.id === "preview" && selectedGame ? (
+                <ShiftPreviewStep
+                  selectedGame={selectedGame}
+                  selectedRoutes={selectedRoutes}
+                  date={date}
+                  time={time}
+                  timezone={timezone}
+                  notes={notes}
+                />
+              ) : null}
+            </div>
+
+            <div className="mt-8 border-t border-white/10 pt-5">
+              {currentStep.id === "preview" ? (
+                <div className="grid gap-4 lg:grid-cols-[1fr_auto] lg:items-end">
+                  <InfoCallout>
+                    Voting allows you to have a minimum shift count for attendance, and if you don't get enough votes
+                    for attendance before the date, the shift will not be hosted.
+                  </InfoCallout>
+                  <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
+                    <FlowButton onClick={onCancel}>Cancel</FlowButton>
+                    <FlowButton variant="ghost" onClick={() => showDesignOnlyNotice("Vote")}>
+                      Vote
+                    </FlowButton>
+                    <FlowButton variant="primary" onClick={() => showDesignOnlyNotice("Schedule")}>
+                      Schedule
+                    </FlowButton>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <FlowButton onClick={onCancel}>Cancel</FlowButton>
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                    {validationMessage && !canContinueCurrentStep() ? (
+                      <p className="text-sm text-white/48">{validationMessage}</p>
+                    ) : null}
+                    {currentStepIndex > 0 ? <FlowButton onClick={handleBack}>Back</FlowButton> : null}
+                    <FlowButton variant="primary" onClick={handleNext} disabled={!canContinueCurrentStep()}>
+                      {currentStep.id === "notes" ? "Preview" : "Continue"}
+                    </FlowButton>
+                  </div>
+                </div>
+              )}
+
+              {actionNotice ? (
+                <p className="mt-4 rounded-lg border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white/62" aria-live="polite">
+                  {actionNotice}
+                </p>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}
