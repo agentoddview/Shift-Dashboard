@@ -1,16 +1,21 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { scheduleGames, scheduleTimezones } from "../data/schedule";
+import {
+  scheduleGames as defaultScheduleGames,
+  scheduleTimezones,
+  type ScheduleGame,
+} from "../data/schedule";
 import { SFSymbol } from "./SFSymbol";
 
 type ScheduleShiftFlowProps = {
+  games?: ScheduleGame[];
   theme: "dark" | "light";
   hostName?: string;
   hostAvatarUrl?: string | null;
   onCancel: () => void;
 };
 
-type Game = (typeof scheduleGames)[number];
-type GameId = Game["id"];
+type Game = ScheduleGame;
+type GameId = string;
 type IconName = Parameters<typeof SFSymbol>[0]["name"];
 type StepId = (typeof scheduleSteps)[number]["id"];
 type DiscordPreviewMode = "image" | "embed";
@@ -255,9 +260,11 @@ function StepIndicator({
 }
 
 function GameSelectionStep({
+  games,
   selectedGameId,
   onSelectGame,
 }: {
+  games: Game[];
   selectedGameId: GameId | null;
   onSelectGame: (game: Game) => void;
 }) {
@@ -268,7 +275,7 @@ function GameSelectionStep({
       </StepHeader>
 
       <div className="grid gap-3 lg:grid-cols-3">
-        {scheduleGames.map((game) => {
+        {games.map((game) => {
           const selected = game.id === selectedGameId;
           const showMbtaLogo = isMbtaGame(game);
 
@@ -1120,6 +1127,7 @@ function PreviewMessageButton({ onClick }: { onClick: () => void }) {
 }
 
 export function ScheduleShiftFlow({
+  games = defaultScheduleGames,
   theme,
   hostName = "Shift Supervisor",
   hostAvatarUrl = null,
@@ -1137,11 +1145,12 @@ export function ScheduleShiftFlow({
   const [isDiscordPreviewOpen, setIsDiscordPreviewOpen] = useState(false);
   const [discordPreviewMode, setDiscordPreviewMode] = useState<DiscordPreviewMode>("image");
   const isLight = theme === "light";
+  const availableGames = games.length > 0 ? games : defaultScheduleGames;
 
   const currentStep = scheduleSteps[currentStepIndex];
   const selectedGame = useMemo(
-    () => scheduleGames.find((game) => game.id === selectedGameId) ?? null,
-    [selectedGameId],
+    () => availableGames.find((game) => game.id === selectedGameId) ?? null,
+    [availableGames, selectedGameId],
   );
 
   const completedSteps = useMemo(() => {
@@ -1267,7 +1276,7 @@ export function ScheduleShiftFlow({
           <div className="rounded-lg border border-white/10 bg-black/42 p-5 backdrop-blur-xl sm:p-6 lg:p-8">
             <div key={currentStep.id} className="schedule-step-enter">
               {currentStep.id === "game" ? (
-                <GameSelectionStep selectedGameId={selectedGameId} onSelectGame={handleGameSelect} />
+                <GameSelectionStep games={availableGames} selectedGameId={selectedGameId} onSelectGame={handleGameSelect} />
               ) : null}
 
               {currentStep.id === "routes" && selectedGame ? (

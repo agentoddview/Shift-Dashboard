@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
 import { hasCompleteAccount } from "./auth";
 import { AccountGate } from "./components/AccountGate";
 import { AuthDialog, type AuthDialogMode } from "./components/AuthDialog";
@@ -6,7 +6,22 @@ import { DashboardShell } from "./components/DashboardShell";
 import { NoShiftPage } from "./components/NoShiftPage";
 import { RoleCard } from "./components/RoleCard";
 import { ScheduleShiftFlow } from "./components/ScheduleShiftFlow";
+import {
+  ConfirmedRolePlaceholderPage,
+  JoinShiftPromptPage,
+  ShiftLoadingPage,
+  ShiftServiceErrorPage,
+} from "./components/ShiftRoleStatePages";
 import { roles } from "./data/roles";
+import { createScheduleGamesFromConfig } from "./data/schedule";
+import {
+  getCurrentShift,
+  getMyShiftStatus,
+  getShiftConfig,
+  type CurrentShift,
+  type MyShiftStatus,
+  type ShiftConfig,
+} from "./shifts";
 
 const AUTH_DIALOG_STORAGE_KEY = "shiftDashboardAuthDialogMode";
 type Role = (typeof roles)[number];
@@ -21,6 +36,40 @@ export default function App() {
   const [selectedRole, setSelectedRole] = useState<Role | null>(() => findRoleFromHash());
   const [isSchedulingShift, setIsSchedulingShift] = useState(false);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [shiftConfig, setShiftConfig] = useState<ShiftConfig | null>(null);
+  const [currentShift, setCurrentShift] = useState<CurrentShift | null>(null);
+  const [myShiftStatus, setMyShiftStatus] = useState<MyShiftStatus | null>(null);
+  const [isShiftLoading, setIsShiftLoading] = useState(true);
+  const [isRefreshingShift, setIsRefreshingShift] = useState(false);
+  const [shiftError, setShiftError] = useState<string | null>(null);
+  const scheduleFlowGames = useMemo(() => createScheduleGamesFromConfig(shiftConfig?.games), [shiftConfig?.games]);
+
+  const loadShiftState = useCallback(async (refreshOnly = false) => {
+    if (refreshOnly) {
+      setIsRefreshingShift(true);
+    } else {
+      setIsShiftLoading(true);
+    }
+
+    setShiftError(null);
+
+    try {
+      const [config, current, status] = await Promise.all([
+        getShiftConfig(),
+        getCurrentShift(),
+        getMyShiftStatus(),
+      ]);
+
+      setShiftConfig(config);
+      setCurrentShift(status.currentShift ?? current.shift ?? null);
+      setMyShiftStatus(status);
+    } catch (error) {
+      setShiftError(error instanceof Error ? error.message : "Shift service could not be reached.");
+    } finally {
+      setIsShiftLoading(false);
+      setIsRefreshingShift(false);
+    }
+  }, []);
 
   useEffect(() => {
     const storedMode = window.sessionStorage.getItem(AUTH_DIALOG_STORAGE_KEY);
@@ -34,6 +83,10 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
+
+  useEffect(() => {
+    void loadShiftState();
+  }, [loadShiftState]);
 
   useEffect(() => {
     function syncSelectedRoleFromLocation() {
@@ -62,8 +115,14 @@ export default function App() {
         onRefreshAccount,
         onLogout,
       }) => {
-        const accountComplete = hasCompleteAccount(user);
+        const accountComplete = myShiftStatus ? myShiftStatus.canAccessShifts : hasCompleteAccount(user);
         const accountMenuUser = user?.robloxUserId ? user : null;
+        const selectedCurrentShift = myShiftStatus?.currentShift ?? currentShift;
+        const canManageShifts = Boolean(myShiftStatus?.canManageShifts);
+        const isConfirmedInShiftServer = Boolean(myShiftStatus?.confirmedInActiveShiftServer);
+        const isSupervisorRole = selectedRole?.title === "Supervisor";
+        const hasCurrentShift = Boolean(selectedCurrentShift);
+        const hubDeepLink = shiftConfig?.hubDeepLink ?? null;
 
         function handleRoleClick(event: MouseEvent<HTMLAnchorElement>, role: Role) {
           event.preventDefault();
@@ -79,6 +138,19 @@ export default function App() {
           setIsAuthDialogOpen(true);
         }
 
+        async function handleRefreshAccountAndShift() {
+          await onRefreshAccount();
+          await loadShiftState(true);
+        }
+
+        async function handleLogoutAndShift() {
+          await onLogout();
+          await loadShiftState(true);
+          setSelectedRole(null);
+          setIsSchedulingShift(false);
+          window.history.pushState(null, "", "#role-selection-title");
+        }
+
         function handleAccountSettings() {
           setAuthDialogMode("register");
           setIsAuthDialogOpen(true);
@@ -91,6 +163,7 @@ export default function App() {
         }
 
         function handleOpenScheduleShift() {
+          if (!canManageShifts) return;
           setIsSchedulingShift(true);
           window.history.pushState(null, "", "#schedule-shift");
         }
@@ -100,8 +173,35 @@ export default function App() {
           window.history.pushState(null, "", selectedRole?.href ?? "#supervisor");
         }
 
-        const showSchedulePage = accountComplete && selectedRole?.title === "Supervisor" && isSchedulingShift;
-        const showNoShiftPage = accountComplete && selectedRole;
+        const showSchedulePage =
+          accountComplete &&
+          canManageShifts &&
+          isSupervisorRole &&
+          isSchedulingShift &&
+          !hasCurrentShift &&
+          !shiftError;
+        const showShiftLoadingPage = Boolean(selectedRole && accountComplete && isShiftLoading && !shiftError);
+        const showShiftErrorPage = Boolean(selectedRole && accountComplete && shiftError);
+        const showNoShiftPage =
+          Boolean(selectedRole && accountComplete && !hasCurrentShift && !isShiftLoading && !shiftError);
+        const showJoinShiftPage =
+          Boolean(
+            selectedRole &&
+              accountComplete &&
+              selectedCurrentShift &&
+              !isConfirmedInShiftServer &&
+              !isShiftLoading &&
+              !shiftError,
+          );
+        const showConfirmedPlaceholderPage =
+          Boolean(
+            selectedRole &&
+              accountComplete &&
+              selectedCurrentShift &&
+              isConfirmedInShiftServer &&
+              !isShiftLoading &&
+              !shiftError,
+          );
         const shiftHostName =
           user?.displayName ||
           user?.username ||
@@ -114,26 +214,60 @@ export default function App() {
         return (
           <DashboardShell
             user={accountMenuUser}
-            onLogout={onLogout}
             isLoggingOut={isLoggingOut}
             theme={theme}
             onThemeToggle={() => setTheme((value) => (value === "dark" ? "light" : "dark"))}
             onAccountSettings={handleAccountSettings}
+            onLogout={handleLogoutAndShift}
           >
             {showSchedulePage ? (
               <ScheduleShiftFlow
+                games={scheduleFlowGames}
                 theme={theme}
                 hostName={shiftHostName}
                 hostAvatarUrl={shiftHostAvatarUrl}
                 onCancel={handleCancelScheduleShift}
               />
+            ) : showShiftLoadingPage && selectedRole ? (
+              <ShiftLoadingPage
+                roleTitle={selectedRole.title}
+                theme={theme}
+                onBack={handleBackToRoles}
+              />
+            ) : showShiftErrorPage && selectedRole ? (
+              <ShiftServiceErrorPage
+                roleTitle={selectedRole.title}
+                theme={theme}
+                message={shiftError ?? "Shift service could not be reached."}
+                onBack={handleBackToRoles}
+                onRetry={() => void loadShiftState(true)}
+              />
             ) : showNoShiftPage ? (
               <NoShiftPage
                 roleTitle={selectedRole.title}
-                isSupervisor={selectedRole.title === "Supervisor"}
+                isSupervisor={isSupervisorRole}
+                canScheduleShift={Boolean(isSupervisorRole && canManageShifts)}
+                showSupervisorPermissionNotice={Boolean(isSupervisorRole && !canManageShifts)}
                 theme={theme}
                 onBack={handleBackToRoles}
                 onScheduleShift={handleOpenScheduleShift}
+              />
+            ) : showJoinShiftPage && selectedRole && selectedCurrentShift ? (
+              <JoinShiftPromptPage
+                roleTitle={selectedRole.title}
+                theme={theme}
+                currentShift={selectedCurrentShift}
+                hubDeepLink={hubDeepLink}
+                isRefreshing={isRefreshingShift}
+                onBack={handleBackToRoles}
+                onRefresh={() => void loadShiftState(true)}
+              />
+            ) : showConfirmedPlaceholderPage && selectedRole && selectedCurrentShift ? (
+              <ConfirmedRolePlaceholderPage
+                roleTitle={selectedRole.title}
+                theme={theme}
+                currentShift={selectedCurrentShift}
+                onBack={handleBackToRoles}
               />
             ) : (
               <main className="flex flex-1 items-center px-4 py-10 sm:px-6 lg:px-8">
@@ -170,7 +304,7 @@ export default function App() {
               accountError={accountError}
               isRefreshing={isRefreshingAccount}
               onModeChange={setAuthDialogMode}
-              onRefresh={onRefreshAccount}
+              onRefresh={handleRefreshAccountAndShift}
               onClose={() => setIsAuthDialogOpen(false)}
             />
           </DashboardShell>

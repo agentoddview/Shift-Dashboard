@@ -2,6 +2,8 @@ export type AccountPermissions = {
   hasRoblox?: boolean;
   hasDiscord?: boolean;
   canSeeDashboard?: boolean;
+  canAccessShifts?: boolean;
+  canManageShifts?: boolean;
 };
 
 export type AccountUser = {

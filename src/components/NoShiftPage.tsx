@@ -3,12 +3,22 @@ import { SFSymbol } from "./SFSymbol";
 type NoShiftPageProps = {
   roleTitle: string;
   isSupervisor: boolean;
+  canScheduleShift?: boolean;
+  showSupervisorPermissionNotice?: boolean;
   theme: "dark" | "light";
   onBack: () => void;
   onScheduleShift: () => void;
 };
 
-export function NoShiftPage({ roleTitle, isSupervisor, theme, onBack, onScheduleShift }: NoShiftPageProps) {
+export function NoShiftPage({
+  roleTitle,
+  isSupervisor,
+  canScheduleShift = false,
+  showSupervisorPermissionNotice = false,
+  theme,
+  onBack,
+  onScheduleShift,
+}: NoShiftPageProps) {
   const isLight = theme === "light";
 
   return (
@@ -68,7 +78,7 @@ export function NoShiftPage({ roleTitle, isSupervisor, theme, onBack, onSchedule
             Back to roles
           </button>
 
-          {isSupervisor ? (
+          {isSupervisor && canScheduleShift ? (
             <button
               type="button"
               onClick={onScheduleShift}
@@ -78,6 +88,19 @@ export function NoShiftPage({ roleTitle, isSupervisor, theme, onBack, onSchedule
             </button>
           ) : null}
         </div>
+
+        {isSupervisor && showSupervisorPermissionNotice ? (
+          <p
+            className={[
+              "mx-auto mt-5 max-w-xl rounded-lg border px-4 py-3 text-sm leading-6",
+              isLight
+                ? "border-black/10 bg-white/72 text-ink/62"
+                : "border-white/10 bg-white/[0.04] text-white/58",
+            ].join(" ")}
+          >
+            Scheduling tools require Discord Supervisor+ permission on a complete NET account.
+          </p>
+        ) : null}
       </section>
     </main>
   );
