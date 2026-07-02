@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
 import { hasCompleteAccount } from "./auth";
 import { AccountGate } from "./components/AccountGate";
+import { AnnouncementRenderPage } from "./components/AnnouncementRenderPage";
 import { AuthDialog, type AuthDialogMode } from "./components/AuthDialog";
 import { ConfirmActionDialog } from "./components/ConfirmActionDialog";
 import { DashboardShell } from "./components/DashboardShell";
@@ -77,6 +78,14 @@ function findRoleFromHash() {
 }
 
 export default function App() {
+  if (window.location.hash.startsWith("#announcement-render")) {
+    return <AnnouncementRenderPage />;
+  }
+
+  return <ShiftDashboardApp />;
+}
+
+function ShiftDashboardApp() {
   const [authDialogMode, setAuthDialogMode] = useState<AuthDialogMode>("login");
   const [isAuthDialogOpen, setIsAuthDialogOpen] = useState(false);
   const [selectedRole, setSelectedRole] = useState<Role | null>(() => findRoleFromHash());

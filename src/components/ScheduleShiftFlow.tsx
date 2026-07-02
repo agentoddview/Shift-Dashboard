@@ -782,7 +782,18 @@ function DiscordEmbedPreview({
   );
 }
 
-function RenderedAnnouncementImagePreview({
+export type AnnouncementImagePreviewProps = {
+  selectedGame: ScheduleGame;
+  selectedRoutes: string[];
+  date: string;
+  time: string;
+  timezone: string;
+  notes: string;
+  hostName: string;
+  hostAvatarUrl?: string | null;
+};
+
+export function AnnouncementImageCard({
   selectedGame,
   selectedRoutes,
   date,
@@ -791,127 +802,127 @@ function RenderedAnnouncementImagePreview({
   notes,
   hostName,
   hostAvatarUrl,
-}: {
-  selectedGame: Game;
-  selectedRoutes: string[];
-  date: string;
-  time: string;
-  timezone: string;
-  notes: string;
-  hostName: string;
-  hostAvatarUrl?: string | null;
-}) {
+}: AnnouncementImagePreviewProps) {
   const timeSummary = getTimeSummary(date, time, timezone);
   const notesText = notes.trim() || "No additional notes provided.";
   const showMbtaLogo = isMbtaGame(selectedGame);
 
+  return (
+    <div
+      id="announcement-image-card"
+      data-announcement-render-target="true"
+      className="relative overflow-hidden rounded-lg border border-white/10 bg-black"
+    >
+      <img
+        src={selectedGame.imageSrc}
+        alt=""
+        className="absolute inset-0 h-full w-full object-cover opacity-50 blur-[1px]"
+      />
+      <div className="absolute inset-0 bg-gradient-to-br from-black/92 via-black/58 to-black/36" />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/22" />
+      <div className="relative min-h-[34rem] p-5 sm:p-6 lg:p-8">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex min-w-0 items-start gap-4">
+            {showMbtaLogo ? <MbtaLogoBadge /> : null}
+            <div className="min-w-0">
+              <p className="announcement-copy-shadow text-xs font-semibold uppercase tracking-normal text-action-dark">
+                New England Transit
+              </p>
+              <h3 className="announcement-title-shadow mt-2 max-w-xl text-4xl font-semibold tracking-normal text-white">
+                Shift Announcement
+              </h3>
+              <p className="announcement-copy-shadow mt-3 max-w-xl text-[17px] leading-7 text-white/88">
+                Private server operations are opening for attendance.
+              </p>
+            </div>
+          </div>
+          <div className="announcement-glass-shadow w-fit rounded-full border border-action/40 bg-black/32 px-4 py-2 text-sm font-semibold text-action-dark backdrop-blur-md">
+            Upcoming
+          </div>
+        </div>
+
+        <div className="mt-8 grid gap-3 md:grid-cols-3">
+          <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/38 p-4 backdrop-blur-md">
+            <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Location</p>
+            <p className="mt-2 text-lg font-semibold text-white">{selectedGame.name}</p>
+          </div>
+          <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/38 p-4 backdrop-blur-md">
+            <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Date</p>
+            <div className="mt-2">
+              <DateDisplay value={date} large />
+            </div>
+          </div>
+          <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/38 p-4 backdrop-blur-md">
+            <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Time</p>
+            <p className="mt-2 text-lg font-semibold text-white">
+              {timeSummary ? timeSummary.timeLabel : "Time not selected"}
+            </p>
+            <p className="mt-1 text-sm text-white/76">
+              {timeSummary ? `${timeSummary.timezoneLabel} · ${timeSummary.relativeLabel}` : getTimezoneLabel(timezone)}
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-6 grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
+          <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/44 p-5 backdrop-blur-md">
+            <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Routes</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {selectedRoutes.length > 0 ? (
+                selectedRoutes.map((route) => (
+                  <span key={route} className="rounded-full bg-action px-3 py-1 text-sm font-semibold text-white">
+                    {route}
+                  </span>
+                ))
+              ) : (
+                <span className="text-sm text-white/54">No routes selected.</span>
+              )}
+            </div>
+          </div>
+
+          <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/44 p-5 backdrop-blur-md">
+            <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Host</p>
+            <div className="mt-3">
+              <HostIdentity name={hostName} avatarUrl={hostAvatarUrl} />
+            </div>
+            <p className="mt-5 text-xs font-semibold uppercase tracking-normal text-white/70">Notes</p>
+            <p className="mt-2 text-sm leading-6 text-white/82">{notesText}</p>
+          </div>
+        </div>
+
+        <div className="announcement-glass-shadow mt-4 rounded-lg border border-white/14 bg-black/44 p-5 backdrop-blur-md">
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Slots</p>
+              <p className="mt-1 text-sm leading-6 text-white/76">
+                Each selected route includes one supervisor slot and one Transit Police slot.
+              </p>
+            </div>
+            <p className="text-xs font-semibold uppercase tracking-normal text-action-dark">
+              {getSlotCount(selectedRoutes)} per team
+            </p>
+          </div>
+          <div className="mt-4">
+            <SlotSummary selectedRoutes={selectedRoutes} />
+          </div>
+        </div>
+
+        <div className="announcement-glass-shadow mt-6 flex flex-col gap-3 rounded-lg border border-action/34 bg-black/36 p-4 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-[17px] font-semibold text-white">React if you plan on attending.</p>
+          <p className="text-sm text-white/78">Attendance vote open until the shift time.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RenderedAnnouncementImagePreview(props: AnnouncementImagePreviewProps) {
   return (
     <div className="rounded-lg border border-white/10 bg-black/44 p-3">
       <div className="mb-3 flex items-center justify-between gap-3 px-1">
         <p className="text-xs font-semibold uppercase tracking-normal text-white/42">Rendered image preview</p>
         <p className="text-xs text-white/42">Bot-generated announcement asset</p>
       </div>
-
-      <div className="relative overflow-hidden rounded-lg border border-white/10 bg-black">
-        <img
-          src={selectedGame.imageSrc}
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover opacity-50 blur-[1px]"
-        />
-        <div className="absolute inset-0 bg-gradient-to-br from-black/92 via-black/58 to-black/36" />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/22" />
-        <div className="relative min-h-[34rem] p-5 sm:p-6 lg:p-8">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex min-w-0 items-start gap-4">
-              {showMbtaLogo ? <MbtaLogoBadge /> : null}
-              <div className="min-w-0">
-                <p className="announcement-copy-shadow text-xs font-semibold uppercase tracking-normal text-action-dark">
-                  New England Transit
-                </p>
-                <h3 className="announcement-title-shadow mt-2 max-w-xl text-4xl font-semibold tracking-normal text-white">
-                  Shift Announcement
-                </h3>
-                <p className="announcement-copy-shadow mt-3 max-w-xl text-[17px] leading-7 text-white/88">
-                  Private server operations are opening for attendance.
-                </p>
-              </div>
-            </div>
-            <div className="announcement-glass-shadow w-fit rounded-full border border-action/40 bg-black/32 px-4 py-2 text-sm font-semibold text-action-dark backdrop-blur-md">
-              Upcoming
-            </div>
-          </div>
-
-          <div className="mt-8 grid gap-3 md:grid-cols-3">
-            <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/38 p-4 backdrop-blur-md">
-              <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Location</p>
-              <p className="mt-2 text-lg font-semibold text-white">{selectedGame.name}</p>
-            </div>
-            <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/38 p-4 backdrop-blur-md">
-              <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Date</p>
-              <div className="mt-2">
-                <DateDisplay value={date} large />
-              </div>
-            </div>
-            <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/38 p-4 backdrop-blur-md">
-              <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Time</p>
-              <p className="mt-2 text-lg font-semibold text-white">
-                {timeSummary ? timeSummary.timeLabel : "Time not selected"}
-              </p>
-              <p className="mt-1 text-sm text-white/76">
-                {timeSummary ? `${timeSummary.timezoneLabel} · ${timeSummary.relativeLabel}` : getTimezoneLabel(timezone)}
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-6 grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
-            <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/44 p-5 backdrop-blur-md">
-              <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Routes</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {selectedRoutes.length > 0 ? (
-                  selectedRoutes.map((route) => (
-                    <span key={route} className="rounded-full bg-action px-3 py-1 text-sm font-semibold text-white">
-                      {route}
-                    </span>
-                  ))
-                ) : (
-                  <span className="text-sm text-white/54">No routes selected.</span>
-                )}
-              </div>
-            </div>
-
-            <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/44 p-5 backdrop-blur-md">
-              <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Host</p>
-              <div className="mt-3">
-                <HostIdentity name={hostName} avatarUrl={hostAvatarUrl} />
-              </div>
-              <p className="mt-5 text-xs font-semibold uppercase tracking-normal text-white/70">Notes</p>
-              <p className="mt-2 text-sm leading-6 text-white/82">{notesText}</p>
-            </div>
-          </div>
-
-          <div className="announcement-glass-shadow mt-4 rounded-lg border border-white/14 bg-black/44 p-5 backdrop-blur-md">
-            <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Slots</p>
-                <p className="mt-1 text-sm leading-6 text-white/76">
-                  Each selected route includes one supervisor slot and one Transit Police slot.
-                </p>
-              </div>
-              <p className="text-xs font-semibold uppercase tracking-normal text-action-dark">
-                {getSlotCount(selectedRoutes)} per team
-              </p>
-            </div>
-            <div className="mt-4">
-              <SlotSummary selectedRoutes={selectedRoutes} />
-            </div>
-          </div>
-
-          <div className="announcement-glass-shadow mt-6 flex flex-col gap-3 rounded-lg border border-action/34 bg-black/36 p-4 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-[17px] font-semibold text-white">React if you plan on attending.</p>
-            <p className="text-sm text-white/78">Attendance vote open until the shift time.</p>
-          </div>
-        </div>
-      </div>
+      <AnnouncementImageCard {...props} />
     </div>
   );
 }
