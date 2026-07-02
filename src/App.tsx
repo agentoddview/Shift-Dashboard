@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "reac
 import { hasCompleteAccount } from "./auth";
 import { AccountGate } from "./components/AccountGate";
 import { AuthDialog, type AuthDialogMode } from "./components/AuthDialog";
+import { ConfirmActionDialog } from "./components/ConfirmActionDialog";
 import { DashboardShell } from "./components/DashboardShell";
 import { NoShiftPage } from "./components/NoShiftPage";
 import { RoleCard } from "./components/RoleCard";
@@ -31,6 +32,45 @@ import {
 
 const AUTH_DIALOG_STORAGE_KEY = "shiftDashboardAuthDialogMode";
 type Role = (typeof roles)[number];
+type ShiftAction = "announce" | "cancel" | "start" | "end";
+
+const shiftActionCopy: Record<
+  ShiftAction,
+  {
+    title: string;
+    description: string;
+    confirmLabel: string;
+    success: string;
+    tone?: "primary" | "danger";
+  }
+> = {
+  announce: {
+    title: "Queue Discord announcement?",
+    description: "This will queue the current shift for the Discord announcement worker. If dry-run mode is enabled, no real Discord post will be sent.",
+    confirmLabel: "Queue announcement",
+    success: "Discord announcement queued.",
+  },
+  cancel: {
+    title: "Cancel scheduled shift?",
+    description: "This removes the scheduled shift from the active dashboard flow. It will not edit Discord messages or Roblox servers.",
+    confirmLabel: "Cancel shift",
+    success: "Shift canceled.",
+    tone: "danger",
+  },
+  start: {
+    title: "Start this shift?",
+    description: "This moves the shift into the starting state. Roblox reserved server routing is not connected yet.",
+    confirmLabel: "Start shift",
+    success: "Shift started.",
+  },
+  end: {
+    title: "End active shift?",
+    description: "This ends the current shift and returns the dashboard to the no-shift state.",
+    confirmLabel: "End shift",
+    success: "Shift ended.",
+    tone: "danger",
+  },
+};
 
 function findRoleFromHash() {
   return roles.find((role) => role.href === window.location.hash) ?? null;
@@ -48,7 +88,8 @@ export default function App() {
   const [isShiftLoading, setIsShiftLoading] = useState(true);
   const [isRefreshingShift, setIsRefreshingShift] = useState(false);
   const [shiftError, setShiftError] = useState<string | null>(null);
-  const [pendingShiftAction, setPendingShiftAction] = useState<"announce" | "cancel" | "start" | "end" | null>(null);
+  const [pendingShiftAction, setPendingShiftAction] = useState<ShiftAction | null>(null);
+  const [confirmShiftAction, setConfirmShiftAction] = useState<ShiftAction | null>(null);
   const [shiftActionNotice, setShiftActionNotice] = useState<string | null>(null);
   const [shiftActionError, setShiftActionError] = useState<string | null>(null);
   const scheduleFlowGames = useMemo(() => createScheduleGamesFromConfig(shiftConfig?.games), [shiftConfig?.games]);
@@ -140,6 +181,7 @@ export default function App() {
             setIsSchedulingShift(false);
             setShiftActionNotice(null);
             setShiftActionError(null);
+            setConfirmShiftAction(null);
             window.history.pushState(null, "", role.href);
             return;
           }
@@ -160,6 +202,7 @@ export default function App() {
           setIsSchedulingShift(false);
           setShiftActionNotice(null);
           setShiftActionError(null);
+          setConfirmShiftAction(null);
           window.history.pushState(null, "", "#role-selection-title");
         }
 
@@ -173,6 +216,7 @@ export default function App() {
           setIsSchedulingShift(false);
           setShiftActionNotice(null);
           setShiftActionError(null);
+          setConfirmShiftAction(null);
           window.history.pushState(null, "", "#role-selection-title");
         }
 
@@ -180,6 +224,7 @@ export default function App() {
           if (!canManageShifts) return;
           setShiftActionNotice(null);
           setShiftActionError(null);
+          setConfirmShiftAction(null);
           setIsSchedulingShift(true);
           window.history.pushState(null, "", "#schedule-shift");
         }
@@ -219,47 +264,40 @@ export default function App() {
           return error instanceof Error ? error.message : "The shift could not be updated. Try again.";
         }
 
-        async function runShiftAction(action: "announce" | "cancel" | "start" | "end") {
+        function requestShiftAction(action: ShiftAction) {
           if (!selectedCurrentShift || pendingShiftAction) {
             return;
           }
 
-          const copy = {
-            announce: {
-              confirm: "Queue this shift announcement for Discord?",
-              success: "Discord announcement queued.",
-              run: async (id: string) => {
-                const result = await announceShift(id);
-                return result.shift;
-              },
-            },
-            cancel: {
-              confirm: "Cancel this scheduled shift?",
-              success: "Shift canceled.",
-              run: cancelShift,
-            },
-            start: {
-              confirm: "Start this shift now?",
-              success: "Shift started.",
-              run: startShift,
-            },
-            end: {
-              confirm: "End this active shift?",
-              success: "Shift ended.",
-              run: endShift,
-            },
-          }[action];
+          setShiftActionNotice(null);
+          setShiftActionError(null);
+          setConfirmShiftAction(action);
+        }
 
-          if (!window.confirm(copy.confirm)) {
+        async function runConfirmedShiftAction() {
+          if (!confirmShiftAction || !selectedCurrentShift || pendingShiftAction) {
             return;
           }
 
+          const action = confirmShiftAction;
+          const copy = shiftActionCopy[action];
+          const runAction = {
+            announce: async (id: string) => {
+              const result = await announceShift(id);
+              return result.shift;
+            },
+            cancel: cancelShift,
+            start: startShift,
+            end: endShift,
+          }[action];
+
+          setConfirmShiftAction(null);
           setPendingShiftAction(action);
           setShiftActionNotice(null);
           setShiftActionError(null);
 
           try {
-            await copy.run(selectedCurrentShift.id);
+            await runAction(selectedCurrentShift.id);
             setShiftActionNotice(copy.success);
             await loadShiftState(true);
           } catch (error) {
@@ -290,6 +328,7 @@ export default function App() {
           user?.discord?.username ||
           "Shift Supervisor";
         const shiftHostAvatarUrl = user?.discord?.avatarUrl ?? null;
+        const activeConfirmCopy = confirmShiftAction ? shiftActionCopy[confirmShiftAction] : null;
 
         return (
           <DashboardShell
@@ -348,10 +387,10 @@ export default function App() {
                 onBack={handleBackToRoles}
                 onRefresh={() => void loadShiftState(true)}
                 onEdit={handleEditShift}
-                onAnnounce={() => void runShiftAction("announce")}
-                onCancelShift={() => void runShiftAction("cancel")}
-                onStartShift={() => void runShiftAction("start")}
-                onEndShift={() => void runShiftAction("end")}
+                onAnnounce={() => requestShiftAction("announce")}
+                onCancelShift={() => requestShiftAction("cancel")}
+                onStartShift={() => requestShiftAction("start")}
+                onEndShift={() => requestShiftAction("end")}
               />
             ) : (
               <main className="flex flex-1 items-center px-4 py-10 sm:px-6 lg:px-8">
@@ -390,6 +429,20 @@ export default function App() {
               onModeChange={setAuthDialogMode}
               onRefresh={handleRefreshAccountAndShift}
               onClose={() => setIsAuthDialogOpen(false)}
+            />
+            <ConfirmActionDialog
+              isOpen={Boolean(activeConfirmCopy)}
+              title={activeConfirmCopy?.title ?? ""}
+              description={activeConfirmCopy?.description ?? ""}
+              confirmLabel={activeConfirmCopy?.confirmLabel ?? "Confirm"}
+              tone={activeConfirmCopy?.tone}
+              isPending={Boolean(confirmShiftAction && pendingShiftAction === confirmShiftAction)}
+              onClose={() => {
+                if (!pendingShiftAction) {
+                  setConfirmShiftAction(null);
+                }
+              }}
+              onConfirm={() => void runConfirmedShiftAction()}
             />
           </DashboardShell>
         );
