@@ -711,9 +711,15 @@ function DiscordEmbedPreview({
 }) {
   const timeSummary = getTimeSummary(date, time, timezone);
   const notesText = notes.trim() || "No additional notes provided.";
-  const routesText = selectedRoutes.length > 0 ? selectedRoutes.join(", ") : "No routes selected.";
-  const slotCount = getSlotCount(selectedRoutes);
   const showMbtaLogo = isMbtaGame(selectedGame);
+  const supervisorSlotLines =
+    selectedRoutes.length > 0
+      ? selectedRoutes.map((route) => `${route} SV: Open`)
+      : ["No supervisor slots until routes are selected."];
+  const tpdSlotLines =
+    selectedRoutes.length > 0
+      ? selectedRoutes.map((route) => `TPD ${route}: Open`)
+      : ["No Transit Police slots until routes are selected."];
 
   return (
     <div className="rounded-lg border border-white/10 bg-[#313338] p-4 text-white">
@@ -731,7 +737,7 @@ function DiscordEmbedPreview({
           </div>
 
           <p className="mt-2 text-sm leading-6 text-white/78">
-            Upcoming private server shift is ready for attendance. React if you plan on attending.
+            React with the NET emoji for attendance. Use the slot reactions below to claim route support positions.
           </p>
 
           <div className="mt-3 overflow-hidden rounded-lg border border-white/10 bg-[#2b2d31]">
@@ -761,9 +767,6 @@ function DiscordEmbedPreview({
                 <DiscordField label="Host">
                   <HostIdentity name={hostName} avatarUrl={hostAvatarUrl} size="sm" />
                 </DiscordField>
-                <DiscordField label="Routes">{routesText}</DiscordField>
-                <DiscordField label="Supervisor Slots">{slotCount} slots</DiscordField>
-                <DiscordField label="Transit Police Slots">{slotCount} slots</DiscordField>
               </div>
 
               <div className="mt-5 rounded-lg border border-white/8 bg-black/18 p-3">
@@ -771,8 +774,30 @@ function DiscordEmbedPreview({
                 <p className="mt-1 text-sm leading-6 text-white/78">{notesText}</p>
               </div>
 
-              <div className="mt-4 border-t border-white/10 pt-3 text-xs leading-5 text-white/46">
-                React if you plan on attending. Final staging details will be posted before the shift.
+              <div className="mt-5 grid gap-3 lg:grid-cols-2">
+                <div className="rounded-lg border border-white/8 bg-black/18 p-3">
+                  <p className="text-xs font-semibold uppercase tracking-normal text-white/46">Supervisor Slots</p>
+                  <div className="mt-2 space-y-1.5 text-sm leading-5 text-white/78">
+                    {supervisorSlotLines.map((line) => (
+                      <p key={line}>{line}</p>
+                    ))}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-white/8 bg-black/18 p-3">
+                  <p className="text-xs font-semibold uppercase tracking-normal text-white/46">Transit Police Slots</p>
+                  <div className="mt-2 space-y-1.5 text-sm leading-5 text-white/78">
+                    {tpdSlotLines.map((line) => (
+                      <p key={line}>{line}</p>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-4 rounded-lg border border-action/20 bg-action/10 p-3 text-xs leading-5 text-white/72">
+                <p className="font-semibold text-white">Reaction legend</p>
+                <p className="mt-1">NET emoji = attending</p>
+                <p>Supervisor emoji = supervisor slot</p>
+                <p>TPD emoji = Transit Police slot</p>
               </div>
             </div>
           </div>
@@ -834,8 +859,8 @@ export function AnnouncementImageCard({
       />
       <div className="absolute inset-0 bg-gradient-to-br from-black/92 via-black/58 to-black/36" />
       <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/22" />
-      <div className="relative min-h-[34rem] p-5 sm:p-6 lg:p-8">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+      <div className="relative min-h-[30rem] p-5 sm:p-6 lg:p-8">
+        <div className="flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
           <div className="flex min-w-0 items-start gap-4">
             {showMbtaLogo ? <MbtaLogoBadge /> : null}
             <div className="min-w-0">
@@ -903,24 +928,7 @@ export function AnnouncementImageCard({
           </div>
         </div>
 
-        <div className="announcement-glass-shadow mt-4 rounded-lg border border-white/14 bg-black/44 p-5 backdrop-blur-md">
-          <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Slots</p>
-              <p className="mt-1 text-sm leading-6 text-white/76">
-                Each selected route includes one supervisor slot and one Transit Police slot.
-              </p>
-            </div>
-            <p className="text-xs font-semibold uppercase tracking-normal text-action-dark">
-              {getSlotCount(selectedRoutes)} per team
-            </p>
-          </div>
-          <div className="mt-4">
-            <SlotSummary selectedRoutes={selectedRoutes} />
-          </div>
-        </div>
-
-        <div className="announcement-glass-shadow mt-6 flex flex-col gap-3 rounded-lg border border-action/34 bg-black/36 p-4 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
+        <div className="announcement-glass-shadow mt-6 flex flex-col gap-3 rounded-lg border border-action/34 bg-black/36 p-4 backdrop-blur-md md:flex-row md:items-center md:justify-between">
           <p className="text-[17px] font-semibold text-white">React if you plan on attending.</p>
           <p className="text-sm text-white/78">{attendanceCallout}</p>
         </div>
