@@ -61,6 +61,22 @@ export type CurrentShift = {
     followup?: ShiftDiscordMessage | null;
     rsvpCount?: number;
   } | null;
+  server?: ShiftServerState | null;
+};
+
+export type ShiftServerState = {
+  id?: number | string;
+  shiftId?: string;
+  status?: string | null;
+  targetPlaceId?: string | null;
+  ready?: boolean;
+  hubRoutingAvailable?: boolean;
+  heartbeatAt?: string | null;
+  lastPlayerCount?: number | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+  startedAt?: string | null;
+  endedAt?: string | null;
 };
 
 export type ShiftDiscordMessage = {

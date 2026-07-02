@@ -60,7 +60,7 @@ const shiftActionCopy: Record<
   },
   start: {
     title: "Start this shift?",
-    description: "This moves the shift into the starting state. Roblox reserved server routing is not connected yet.",
+    description: "This opens the shift and lets the Roblox hub prepare the reserved server when players join.",
     confirmLabel: "Start shift",
     success: "Shift started.",
   },

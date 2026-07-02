@@ -78,6 +78,48 @@ function getAnnouncementStatus(shift: CurrentShift) {
   };
 }
 
+function getShiftServerStatus(shift: CurrentShift) {
+  const server = shift.server;
+  const normalizedShiftStatus = shift.status.toLowerCase();
+  const normalizedServerStatus = server?.status?.toLowerCase() ?? "none";
+
+  if (server?.ready) {
+    return {
+      label: normalizedServerStatus === "online" ? "Server online" : "Reserved server ready",
+      detail:
+        normalizedServerStatus === "online"
+          ? "The target game server is reporting heartbeats."
+          : "The Roblox hub can route users into the reserved server.",
+    };
+  }
+
+  if (normalizedServerStatus === "lease") {
+    return {
+      label: "Preparing server",
+      detail: "A hub server is creating the reserved Roblox server.",
+    };
+  }
+
+  if (normalizedShiftStatus === "scheduled") {
+    return {
+      label: "Not started",
+      detail: "The hub will prepare a reserved server after the shift starts.",
+    };
+  }
+
+  if (normalizedShiftStatus === "starting" || normalizedShiftStatus === "active") {
+    return {
+      label: "Waiting for hub",
+      detail: "Open the Roblox hub to prepare or join the shift server.",
+    };
+  }
+
+  return {
+    label: "Unavailable",
+    detail: "No Roblox server is attached to this shift.",
+  };
+}
+
 function formatShiftTime(shift: CurrentShift) {
   if (!shift.scheduledStartAt) return null;
 
@@ -315,6 +357,7 @@ export function CurrentShiftSummaryPage({
   const canEnd = canManageShifts && (normalizedStatus === "starting" || normalizedStatus === "active");
   const isActionPending = pendingAction !== null;
   const announcementStatus = getAnnouncementStatus(currentShift);
+  const serverStatus = getShiftServerStatus(currentShift);
 
   return (
     <main className="flex flex-1 px-4 py-8 sm:px-6 lg:px-8">
@@ -377,6 +420,12 @@ export function CurrentShiftSummaryPage({
             </SummaryTile>
             <SummaryTile theme={theme} label="Status">
               {formatShiftStatus(currentShift.status)}
+            </SummaryTile>
+            <SummaryTile theme={theme} label="Roblox server">
+              <div>
+                <p>{serverStatus.label}</p>
+                <p className="mt-1 text-sm font-normal text-white/56">{serverStatus.detail}</p>
+              </div>
             </SummaryTile>
             <SummaryTile theme={theme} label="Notes">
               <p className={currentShift.notes ? "font-normal text-white/82" : "font-normal text-white/42"}>
