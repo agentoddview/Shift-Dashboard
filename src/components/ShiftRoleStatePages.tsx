@@ -38,6 +38,46 @@ function formatShiftStatus(status: string) {
     .join(" ");
 }
 
+function getAnnouncementStatus(shift: CurrentShift) {
+  const announcement = shift.discord?.announcement;
+  if (!announcement) {
+    return {
+      label: "Not announced",
+      tone: "muted" as const,
+      detail: "Discord announcement has not been queued yet.",
+      url: null,
+    };
+  }
+
+  if (announcement.postStatus === "posted") {
+    return {
+      label: "Posted",
+      tone: "success" as const,
+      detail:
+        announcement.renderStatus === "failed"
+          ? "Posted with a fallback embed after image rendering failed."
+          : "Discord announcement is live.",
+      url: announcement.url || null,
+    };
+  }
+
+  if (announcement.postStatus === "failed") {
+    return {
+      label: "Failed",
+      tone: "error" as const,
+      detail: announcement.errorMessage || "Discord announcement could not be posted.",
+      url: announcement.url || null,
+    };
+  }
+
+  return {
+    label: "Pending",
+    tone: "pending" as const,
+    detail: "Queued for the Discord bot worker.",
+    url: announcement.url || null,
+  };
+}
+
 function formatShiftTime(shift: CurrentShift) {
   if (!shift.scheduledStartAt) return null;
 
@@ -246,6 +286,7 @@ export function CurrentShiftSummaryPage({
   onBack,
   onRefresh,
   onEdit,
+  onAnnounce,
   onCancelShift,
   onStartShift,
   onEndShift,
@@ -254,11 +295,12 @@ export function CurrentShiftSummaryPage({
   canManageShifts: boolean;
   hubDeepLink: string | null;
   isRefreshing: boolean;
-  pendingAction: "cancel" | "start" | "end" | null;
+  pendingAction: "announce" | "cancel" | "start" | "end" | null;
   actionNotice: string | null;
   actionError: string | null;
   onRefresh: () => void;
   onEdit: () => void;
+  onAnnounce: () => void;
   onCancelShift: () => void;
   onStartShift: () => void;
   onEndShift: () => void;
@@ -269,8 +311,10 @@ export function CurrentShiftSummaryPage({
   const timeParts = formatShiftTimeParts(currentShift);
   const normalizedStatus = currentShift.status.toLowerCase();
   const canEditOrCancelOrStart = canManageShifts && normalizedStatus === "scheduled";
+  const canAnnounce = canManageShifts && ["scheduled", "starting", "active"].includes(normalizedStatus);
   const canEnd = canManageShifts && (normalizedStatus === "starting" || normalizedStatus === "active");
   const isActionPending = pendingAction !== null;
+  const announcementStatus = getAnnouncementStatus(currentShift);
 
   return (
     <main className="flex flex-1 px-4 py-8 sm:px-6 lg:px-8">
@@ -339,6 +383,42 @@ export function CurrentShiftSummaryPage({
                 {currentShift.notes || "No notes added."}
               </p>
             </SummaryTile>
+            <SummaryTile theme={theme} label="Discord announcement">
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={[
+                      "rounded-full px-3 py-1 text-sm font-semibold",
+                      announcementStatus.tone === "success"
+                        ? "bg-emerald-400/14 text-emerald-100"
+                        : announcementStatus.tone === "error"
+                          ? "bg-red-400/14 text-red-100"
+                          : announcementStatus.tone === "pending"
+                            ? "bg-action/18 text-action-dark"
+                            : "bg-white/8 text-white/62",
+                    ].join(" ")}
+                  >
+                    {announcementStatus.label}
+                  </span>
+                  {currentShift.discord?.rsvpCount ? (
+                    <span className="text-sm font-normal text-white/52">
+                      {currentShift.discord.rsvpCount} RSVP{currentShift.discord.rsvpCount === 1 ? "" : "s"}
+                    </span>
+                  ) : null}
+                </div>
+                <p className="text-sm font-normal leading-6 text-white/58">{announcementStatus.detail}</p>
+                {announcementStatus.url ? (
+                  <a
+                    href={announcementStatus.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex text-sm font-semibold text-action-dark underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action-focus"
+                  >
+                    Open Discord message
+                  </a>
+                ) : null}
+              </div>
+            </SummaryTile>
           </div>
 
           <div className="mt-6 border-t border-white/10 pt-5">
@@ -355,6 +435,11 @@ export function CurrentShiftSummaryPage({
               <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
                 {hubDeepLink && (normalizedStatus === "starting" || normalizedStatus === "active") ? (
                   <PrimaryLink href={hubDeepLink}>Open Roblox hub</PrimaryLink>
+                ) : null}
+                {canAnnounce ? (
+                  <ActionButton variant="ghost" disabled={isActionPending} onClick={onAnnounce}>
+                    {pendingAction === "announce" ? "Queueing..." : "Announce in Discord"}
+                  </ActionButton>
                 ) : null}
                 {canEditOrCancelOrStart ? (
                   <>

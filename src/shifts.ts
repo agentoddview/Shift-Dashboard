@@ -56,6 +56,27 @@ export type CurrentShift = {
   canceledAt?: string | null;
   canceledByUserId?: number | string | null;
   cancelReason?: string | null;
+  discord?: {
+    announcement?: ShiftDiscordMessage | null;
+    followup?: ShiftDiscordMessage | null;
+    rsvpCount?: number;
+  } | null;
+};
+
+export type ShiftDiscordMessage = {
+  id?: number | string;
+  type?: "announcement" | "followup" | string;
+  guildId?: string | null;
+  channelId?: string | null;
+  messageId?: string | null;
+  url?: string | null;
+  postStatus?: "pending" | "posted" | "failed" | string;
+  renderStatus?: "pending" | "rendered" | "failed" | "fallback_embed" | string;
+  errorMessage?: string | null;
+  postedAt?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+  lastSyncedAt?: string | null;
 };
 
 export type CurrentShiftResponse = {
@@ -104,6 +125,15 @@ export type ShiftPayload = {
 
 type ShiftResponse = {
   shift: CurrentShift;
+};
+
+type AnnounceShiftResponse = {
+  shift: CurrentShift;
+  announcement?: ShiftDiscordMessage | null;
+  queued?: boolean;
+  status?: string;
+  botConfigured?: boolean;
+  message?: string;
 };
 
 export class ShiftApiError extends Error {
@@ -307,4 +337,11 @@ export async function endShift(id: string) {
     method: "POST",
   });
   return response.shift;
+}
+
+export async function announceShift(id: string) {
+  const response = await fetchShiftJson<AnnounceShiftResponse>(`/shifts/${encodeURIComponent(id)}/announce`, {
+    method: "POST",
+  });
+  return response;
 }

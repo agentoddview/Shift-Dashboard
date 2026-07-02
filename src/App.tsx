@@ -14,6 +14,7 @@ import {
 import { roles } from "./data/roles";
 import { createScheduleGamesFromConfig } from "./data/schedule";
 import {
+  announceShift,
   cancelShift,
   createShift,
   endShift,
@@ -47,7 +48,7 @@ export default function App() {
   const [isShiftLoading, setIsShiftLoading] = useState(true);
   const [isRefreshingShift, setIsRefreshingShift] = useState(false);
   const [shiftError, setShiftError] = useState<string | null>(null);
-  const [pendingShiftAction, setPendingShiftAction] = useState<"cancel" | "start" | "end" | null>(null);
+  const [pendingShiftAction, setPendingShiftAction] = useState<"announce" | "cancel" | "start" | "end" | null>(null);
   const [shiftActionNotice, setShiftActionNotice] = useState<string | null>(null);
   const [shiftActionError, setShiftActionError] = useState<string | null>(null);
   const scheduleFlowGames = useMemo(() => createScheduleGamesFromConfig(shiftConfig?.games), [shiftConfig?.games]);
@@ -218,12 +219,20 @@ export default function App() {
           return error instanceof Error ? error.message : "The shift could not be updated. Try again.";
         }
 
-        async function runShiftAction(action: "cancel" | "start" | "end") {
+        async function runShiftAction(action: "announce" | "cancel" | "start" | "end") {
           if (!selectedCurrentShift || pendingShiftAction) {
             return;
           }
 
           const copy = {
+            announce: {
+              confirm: "Queue this shift announcement for Discord?",
+              success: "Discord announcement queued.",
+              run: async (id: string) => {
+                const result = await announceShift(id);
+                return result.shift;
+              },
+            },
             cancel: {
               confirm: "Cancel this scheduled shift?",
               success: "Shift canceled.",
@@ -339,6 +348,7 @@ export default function App() {
                 onBack={handleBackToRoles}
                 onRefresh={() => void loadShiftState(true)}
                 onEdit={handleEditShift}
+                onAnnounce={() => void runShiftAction("announce")}
                 onCancelShift={() => void runShiftAction("cancel")}
                 onStartShift={() => void runShiftAction("start")}
                 onEndShift={() => void runShiftAction("end")}
