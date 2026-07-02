@@ -54,6 +54,102 @@ function formatShiftTime(shift: CurrentShift) {
   }).format(date);
 }
 
+function formatShiftDateParts(shift: CurrentShift) {
+  if (!shift.scheduledStartAt) {
+    return {
+      weekday: "Not scheduled",
+      date: "No date selected",
+    };
+  }
+
+  const date = new Date(shift.scheduledStartAt);
+  if (Number.isNaN(date.getTime())) {
+    return {
+      weekday: "Not scheduled",
+      date: "No date selected",
+    };
+  }
+
+  return {
+    weekday: new Intl.DateTimeFormat(undefined, {
+      weekday: "long",
+      timeZone: shift.timezone || undefined,
+    }).format(date),
+    date: new Intl.DateTimeFormat(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      timeZone: shift.timezone || undefined,
+    }).format(date),
+  };
+}
+
+function formatShiftTimeParts(shift: CurrentShift) {
+  if (!shift.scheduledStartAt) return null;
+
+  const date = new Date(shift.scheduledStartAt);
+  if (Number.isNaN(date.getTime())) return null;
+
+  const timeLabel = new Intl.DateTimeFormat(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: shift.timezone || undefined,
+  }).format(date);
+
+  const timezoneLabel = shift.timezone
+    ? new Intl.DateTimeFormat(undefined, {
+        timeZone: shift.timezone,
+        timeZoneName: "long",
+      })
+        .formatToParts(date)
+        .find((part) => part.type === "timeZoneName")?.value ?? shift.timezone
+    : "Local time";
+
+  return {
+    timeLabel,
+    timezoneLabel,
+  };
+}
+
+function getCurrentShiftCopy(status: string) {
+  const normalizedStatus = status.toLowerCase();
+
+  if (normalizedStatus === "scheduled") {
+    return {
+      icon: "calendar" as const,
+      label: "Scheduled shift",
+      title: "Shift scheduled.",
+      description: "A private shift is on the board. Operators can review the details before it starts.",
+    };
+  }
+
+  if (normalizedStatus === "starting") {
+    return {
+      icon: "clock" as const,
+      label: "Shift starting",
+      title: "Shift is starting.",
+      description: "The shift is opening now. Use the Roblox hub when you are ready to enter the server.",
+    };
+  }
+
+  if (normalizedStatus === "active") {
+    return {
+      icon: "map.pin" as const,
+      label: "Active shift",
+      title: "Shift is running.",
+      description: "A private shift is active. Join through the hub and refresh your status after entering the server.",
+    };
+  }
+
+  return {
+    icon: "info.circle" as const,
+    label: formatShiftStatus(status),
+    title: "Shift details.",
+    description: "Review the current private shift information from NET Shifts.",
+  };
+}
+
 function ShiftSummaryCard({ shift, theme }: { shift: CurrentShift; theme: Theme }) {
   const styles = getSurfaceClasses(theme);
   const shiftTime = formatShiftTime(shift);
@@ -82,6 +178,219 @@ function ShiftSummaryCard({ shift, theme }: { shift: CurrentShift; theme: Theme 
         </div>
       ) : null}
     </div>
+  );
+}
+
+function SummaryTile({
+  theme,
+  label,
+  children,
+}: {
+  theme: Theme;
+  label: string;
+  children: ReactNode;
+}) {
+  const styles = getSurfaceClasses(theme);
+
+  return (
+    <div className={["rounded-lg border p-4 text-left backdrop-blur-xl", styles.surface].join(" ")}>
+      <p className="text-xs font-semibold uppercase tracking-normal text-white/42">{label}</p>
+      <div className={["mt-2 text-[17px] font-semibold leading-7", styles.text].join(" ")}>{children}</div>
+    </div>
+  );
+}
+
+function ActionButton({
+  children,
+  variant = "secondary",
+  disabled = false,
+  onClick,
+}: {
+  children: ReactNode;
+  variant?: "primary" | "secondary" | "danger" | "ghost";
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  const variants = {
+    primary: "border-action bg-action text-white hover:bg-action-focus",
+    secondary: "border-white/14 bg-white/8 text-white hover:border-white/24 hover:bg-white/12",
+    danger: "border-red-400/24 bg-red-400/10 text-red-100 hover:border-red-300/40 hover:bg-red-400/16",
+    ghost: "border-action bg-transparent text-action-dark hover:bg-action hover:text-white",
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={[
+        "inline-flex min-h-11 items-center justify-center rounded-full border px-5 text-[17px] font-normal outline-none transition duration-200 active:scale-95 disabled:cursor-not-allowed disabled:opacity-45 focus-visible:ring-2 focus-visible:ring-action-focus focus-visible:ring-offset-2 focus-visible:ring-offset-black",
+        variants[variant],
+      ].join(" ")}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function CurrentShiftSummaryPage({
+  roleTitle,
+  theme,
+  currentShift,
+  canManageShifts,
+  hubDeepLink,
+  isRefreshing,
+  pendingAction,
+  actionNotice,
+  actionError,
+  onBack,
+  onRefresh,
+  onEdit,
+  onCancelShift,
+  onStartShift,
+  onEndShift,
+}: ShiftRolePageBaseProps & {
+  currentShift: CurrentShift;
+  canManageShifts: boolean;
+  hubDeepLink: string | null;
+  isRefreshing: boolean;
+  pendingAction: "cancel" | "start" | "end" | null;
+  actionNotice: string | null;
+  actionError: string | null;
+  onRefresh: () => void;
+  onEdit: () => void;
+  onCancelShift: () => void;
+  onStartShift: () => void;
+  onEndShift: () => void;
+}) {
+  const styles = getSurfaceClasses(theme);
+  const copy = getCurrentShiftCopy(currentShift.status);
+  const dateParts = formatShiftDateParts(currentShift);
+  const timeParts = formatShiftTimeParts(currentShift);
+  const normalizedStatus = currentShift.status.toLowerCase();
+  const canEditOrCancelOrStart = canManageShifts && normalizedStatus === "scheduled";
+  const canEnd = canManageShifts && (normalizedStatus === "starting" || normalizedStatus === "active");
+  const isActionPending = pendingAction !== null;
+
+  return (
+    <main className="flex flex-1 px-4 py-8 sm:px-6 lg:px-8">
+      <section className="mx-auto w-full max-w-5xl" aria-labelledby="current-shift-title">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-3xl">
+            <div className={["flex h-14 w-14 items-center justify-center rounded-full border backdrop-blur-xl", styles.icon].join(" ")}>
+              <SFSymbol name={copy.icon} className="h-6 w-6" />
+            </div>
+            <p className="mt-5 text-sm font-semibold uppercase tracking-normal text-action-dark">{copy.label}</p>
+            <h1 id="current-shift-title" className={["mt-3 text-4xl font-semibold tracking-normal sm:text-5xl", styles.text].join(" ")}>
+              {copy.title}
+            </h1>
+            <p className={["mt-4 max-w-2xl text-[17px] leading-7", styles.muted].join(" ")}>{copy.description}</p>
+          </div>
+
+          <div className="flex flex-col gap-3 sm:flex-row lg:justify-end">
+            <ActionButton variant="secondary" disabled={isRefreshing || isActionPending} onClick={onBack}>
+              Back to roles
+            </ActionButton>
+            <ActionButton variant="ghost" disabled={isRefreshing || isActionPending} onClick={onRefresh}>
+              {isRefreshing ? "Refreshing..." : "Refresh"}
+            </ActionButton>
+          </div>
+        </div>
+
+        <div className="mt-6 rounded-lg border border-white/10 bg-black/42 p-5 backdrop-blur-xl sm:p-6">
+          <div className="grid gap-3 md:grid-cols-2">
+            <SummaryTile theme={theme} label="Game">
+              {currentShift.game.name}
+            </SummaryTile>
+            <SummaryTile theme={theme} label="Routes">
+              {currentShift.routes.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {currentShift.routes.map((route) => (
+                    <span key={route} className="rounded-full bg-action px-3 py-1 text-sm text-white">
+                      {route}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                "No routes selected"
+              )}
+            </SummaryTile>
+            <SummaryTile theme={theme} label="Date">
+              <div>
+                <p className="text-xl">{dateParts.weekday}</p>
+                <p className="mt-1 text-sm font-normal text-white/56">{dateParts.date}</p>
+              </div>
+            </SummaryTile>
+            <SummaryTile theme={theme} label="Time">
+              {timeParts ? (
+                <div>
+                  <p>{timeParts.timeLabel}</p>
+                  <p className="mt-1 text-sm font-normal text-white/56">{timeParts.timezoneLabel}</p>
+                </div>
+              ) : (
+                "No time selected"
+              )}
+            </SummaryTile>
+            <SummaryTile theme={theme} label="Status">
+              {formatShiftStatus(currentShift.status)}
+            </SummaryTile>
+            <SummaryTile theme={theme} label="Notes">
+              <p className={currentShift.notes ? "font-normal text-white/82" : "font-normal text-white/42"}>
+                {currentShift.notes || "No notes added."}
+              </p>
+            </SummaryTile>
+          </div>
+
+          <div className="mt-6 border-t border-white/10 pt-5">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <p className={["text-sm font-semibold", styles.text].join(" ")}>Shift controls</p>
+                <p className={["mt-1 text-sm leading-6", styles.muted].join(" ")}>
+                  {canManageShifts
+                    ? "Supervisor actions are available for the current shift status."
+                    : "Management actions require Discord Supervisor+ permissions."}
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
+                {hubDeepLink && (normalizedStatus === "starting" || normalizedStatus === "active") ? (
+                  <PrimaryLink href={hubDeepLink}>Open Roblox hub</PrimaryLink>
+                ) : null}
+                {canEditOrCancelOrStart ? (
+                  <>
+                    <ActionButton disabled={isActionPending} onClick={onEdit}>
+                      Edit
+                    </ActionButton>
+                    <ActionButton variant="danger" disabled={isActionPending} onClick={onCancelShift}>
+                      {pendingAction === "cancel" ? "Canceling..." : "Cancel shift"}
+                    </ActionButton>
+                    <ActionButton variant="primary" disabled={isActionPending} onClick={onStartShift}>
+                      {pendingAction === "start" ? "Starting..." : "Start shift"}
+                    </ActionButton>
+                  </>
+                ) : null}
+                {canEnd ? (
+                  <ActionButton variant="danger" disabled={isActionPending} onClick={onEndShift}>
+                    {pendingAction === "end" ? "Ending..." : "End shift"}
+                  </ActionButton>
+                ) : null}
+              </div>
+            </div>
+
+            {actionError ? (
+              <p className="mt-4 rounded-lg border border-red-400/24 bg-red-400/10 px-4 py-3 text-sm text-red-100" aria-live="polite">
+                {actionError}
+              </p>
+            ) : null}
+            {actionNotice ? (
+              <p className="mt-4 rounded-lg border border-emerald-400/24 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-100" aria-live="polite">
+                {actionNotice}
+              </p>
+            ) : null}
+          </div>
+        </div>
+      </section>
+    </main>
   );
 }
 

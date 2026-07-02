@@ -51,11 +51,16 @@ export type CurrentShift = {
   updatedAt?: string;
   startedAt?: string | null;
   endedAt?: string | null;
+  startedByUserId?: number | string | null;
+  endedByUserId?: number | string | null;
   canceledAt?: string | null;
+  canceledByUserId?: number | string | null;
+  cancelReason?: string | null;
 };
 
 export type CurrentShiftResponse = {
   hasCurrentShift: boolean;
+  currentType?: string | null;
   shift: CurrentShift | null;
 };
 
@@ -75,6 +80,7 @@ export type MyShiftStatus = {
   canManageShifts: boolean;
   confirmedInActiveShiftServer: boolean;
   currentShift: CurrentShift | null;
+  nextScheduledShift?: CurrentShift | null;
   user?: {
     robloxUserId?: number | string | null;
     username?: string | null;
@@ -85,6 +91,34 @@ export type MyShiftStatus = {
   } | null;
   permissions?: ShiftPermissions;
 };
+
+export type ShiftPayload = {
+  gameSlug: string;
+  routes: string[];
+  scheduledTimeUtc: string;
+  timezone: string;
+  notes?: string | null;
+  votingEnabled?: boolean;
+  minimumVotes?: number | null;
+};
+
+type ShiftResponse = {
+  shift: CurrentShift;
+};
+
+export class ShiftApiError extends Error {
+  status: number;
+  code: string | null;
+  details: unknown;
+
+  constructor(message: string, status: number, code: string | null = null, details: unknown = null) {
+    super(message);
+    this.name = "ShiftApiError";
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
 
 const shiftsApiUrl = (
   import.meta.env.VITE_SHIFTS_API_URL ||
@@ -155,11 +189,31 @@ function normalizeShiftConfig(rawConfig: unknown): ShiftConfig {
   };
 }
 
-async function fetchShiftJson<T>(path: string) {
+function getFriendlyShiftErrorMessage(status: number, body: Record<string, unknown> | null) {
+  const code = typeof body?.error === "string" ? body.error : null;
+  const message = typeof body?.message === "string" ? body.message : null;
+
+  if (status === 401) return "Please log in with a complete NET account before using shift tools.";
+  if (status === 403) return "Your account does not have permission to manage NET Shifts.";
+  if (status === 400) return message || "Check the shift details and try again.";
+  if (status === 409) return message || "This shift could not be changed because its status changed.";
+  return message || `Shift service returned ${status}.`;
+}
+
+async function fetchShiftJson<T>(
+  path: string,
+  options: {
+    method?: "GET" | "POST" | "PATCH";
+    body?: unknown;
+  } = {},
+) {
   let response: Response;
 
   try {
     response = await fetch(`${shiftsConfig.shiftsApiUrl}${path}`, {
+      method: options.method ?? "GET",
+      headers: options.body ? { "Content-Type": "application/json" } : undefined,
+      body: options.body ? JSON.stringify(options.body) : undefined,
       credentials: "include",
     });
   } catch {
@@ -167,16 +221,18 @@ async function fetchShiftJson<T>(path: string) {
   }
 
   if (!response.ok) {
-    let errorMessage = `Shift service returned ${response.status}.`;
+    let body: Record<string, unknown> | null = null;
     try {
-      const body = await response.json();
-      if (body?.error) {
-        errorMessage = `Shift service returned ${response.status}: ${body.error}.`;
-      }
+      body = (await response.json()) as Record<string, unknown>;
     } catch {
       // Keep the status-based message when the body is not JSON.
     }
-    throw new Error(errorMessage);
+    throw new ShiftApiError(
+      getFriendlyShiftErrorMessage(response.status, body),
+      response.status,
+      typeof body?.error === "string" ? body.error : null,
+      body?.details ?? null,
+    );
   }
 
   return (await response.json()) as T;
@@ -191,6 +247,7 @@ export async function getCurrentShift() {
   const response = await fetchShiftJson<CurrentShiftResponse>("/shifts/current");
   return {
     hasCurrentShift: Boolean(response.hasCurrentShift && response.shift),
+    currentType: response.currentType ?? response.shift?.status ?? null,
     shift: response.shift ?? null,
   };
 }
@@ -206,5 +263,48 @@ export async function getMyShiftStatus() {
     canManageShifts: Boolean(status.canManageShifts),
     confirmedInActiveShiftServer: Boolean(status.confirmedInActiveShiftServer),
     currentShift: status.currentShift ?? null,
+    nextScheduledShift: status.nextScheduledShift ?? null,
   };
+}
+
+export async function getShift(id: string) {
+  const response = await fetchShiftJson<ShiftResponse>(`/shifts/${encodeURIComponent(id)}`);
+  return response.shift;
+}
+
+export async function createShift(payload: ShiftPayload) {
+  const response = await fetchShiftJson<ShiftResponse>("/shifts", {
+    method: "POST",
+    body: payload,
+  });
+  return response.shift;
+}
+
+export async function updateShift(id: string, payload: ShiftPayload) {
+  const response = await fetchShiftJson<ShiftResponse>(`/shifts/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: payload,
+  });
+  return response.shift;
+}
+
+export async function cancelShift(id: string) {
+  const response = await fetchShiftJson<ShiftResponse>(`/shifts/${encodeURIComponent(id)}/cancel`, {
+    method: "POST",
+  });
+  return response.shift;
+}
+
+export async function startShift(id: string) {
+  const response = await fetchShiftJson<ShiftResponse>(`/shifts/${encodeURIComponent(id)}/start`, {
+    method: "POST",
+  });
+  return response.shift;
+}
+
+export async function endShift(id: string) {
+  const response = await fetchShiftJson<ShiftResponse>(`/shifts/${encodeURIComponent(id)}/end`, {
+    method: "POST",
+  });
+  return response.shift;
 }

@@ -4,7 +4,10 @@ import {
   scheduleTimezones,
   type ScheduleGame,
 } from "../data/schedule";
+import type { ShiftPayload } from "../shifts";
 import { SFSymbol } from "./SFSymbol";
+
+export type ScheduleSubmitMode = "schedule" | "vote";
 
 type ScheduleShiftFlowProps = {
   games?: ScheduleGame[];
@@ -12,6 +15,8 @@ type ScheduleShiftFlowProps = {
   hostName?: string;
   hostAvatarUrl?: string | null;
   onCancel: () => void;
+  onSubmitShift: (payload: ShiftPayload, mode: ScheduleSubmitMode) => Promise<void>;
+  onSubmitSuccess: (mode: ScheduleSubmitMode) => void | Promise<void>;
 };
 
 type Game = ScheduleGame;
@@ -1112,13 +1117,14 @@ function FlowButton({
   );
 }
 
-function PreviewMessageButton({ onClick }: { onClick: () => void }) {
+function PreviewMessageButton({ disabled = false, onClick }: { disabled?: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       aria-haspopup="dialog"
-      className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-white/14 bg-white/8 px-5 text-[17px] font-normal text-white outline-none transition duration-200 hover:border-white/24 hover:bg-white/12 active:scale-95 focus-visible:ring-2 focus-visible:ring-action-focus focus-visible:ring-offset-2 focus-visible:ring-offset-black sm:w-auto"
+      className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-white/14 bg-white/8 px-5 text-[17px] font-normal text-white outline-none transition duration-200 hover:border-white/24 hover:bg-white/12 active:scale-95 disabled:cursor-not-allowed disabled:opacity-45 focus-visible:ring-2 focus-visible:ring-action-focus focus-visible:ring-offset-2 focus-visible:ring-offset-black sm:w-auto"
     >
       <SFSymbol name="note.text" className="h-5 w-5 text-action-dark" />
       Preview Message
@@ -1132,6 +1138,8 @@ export function ScheduleShiftFlow({
   hostName = "Shift Supervisor",
   hostAvatarUrl = null,
   onCancel,
+  onSubmitShift,
+  onSubmitSuccess,
 }: ScheduleShiftFlowProps) {
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [selectedGameId, setSelectedGameId] = useState<GameId | null>(null);
@@ -1141,6 +1149,8 @@ export function ScheduleShiftFlow({
   const [timezone, setTimezone] = useState("");
   const [notes, setNotes] = useState("");
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [actionTone, setActionTone] = useState<"neutral" | "success" | "error">("neutral");
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [showVoteInfo, setShowVoteInfo] = useState(false);
   const [isDiscordPreviewOpen, setIsDiscordPreviewOpen] = useState(false);
   const [discordPreviewMode, setDiscordPreviewMode] = useState<DiscordPreviewMode>("image");
@@ -1230,10 +1240,64 @@ export function ScheduleShiftFlow({
     setCurrentStepIndex((index) => Math.max(index - 1, 0));
   }
 
-  function showDesignOnlyNotice(action: "Vote" | "Schedule") {
-    setActionNotice(`${action} is coming soon. No backend request was sent.`);
+  function buildShiftPayload(mode: ScheduleSubmitMode): ShiftPayload | null {
+    if (!selectedGame || selectedRoutes.length === 0) {
+      setActionTone("error");
+      setActionNotice("Select a game and at least one route before creating a shift.");
+      return null;
+    }
+
+    const scheduledDate = getScheduledDate(date, time, timezone);
+    if (!scheduledDate) {
+      setActionTone("error");
+      setActionNotice("Select a valid date, time, and timezone before creating a shift.");
+      return null;
+    }
+
+    return {
+      gameSlug: selectedGame.id,
+      routes: selectedRoutes,
+      scheduledTimeUtc: scheduledDate.toISOString(),
+      timezone,
+      notes: notes.trim() || null,
+      votingEnabled: mode === "vote",
+    };
+  }
+
+  async function handleSubmit(mode: ScheduleSubmitMode) {
+    if (isSubmitting) {
+      return;
+    }
+
+    const payload = buildShiftPayload(mode);
+    if (!payload) {
+      return;
+    }
+
+    setIsSubmitting(true);
+    setActionTone("neutral");
+    setActionNotice(mode === "vote" ? "Creating shift vote..." : "Scheduling shift...");
     setShowVoteInfo(false);
     setIsDiscordPreviewOpen(false);
+
+    try {
+      await onSubmitShift(payload, mode);
+      setActionTone("success");
+      setActionNotice(
+        mode === "vote"
+          ? "Shift vote created. Discord vote collection will be connected in a later phase."
+          : "Shift scheduled. Current shift status is being refreshed.",
+      );
+
+      window.setTimeout(() => {
+        void onSubmitSuccess(mode);
+      }, 650);
+    } catch (error) {
+      setActionTone("error");
+      setActionNotice(error instanceof Error ? error.message : "The shift could not be scheduled. Try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   const validationMessage =
@@ -1257,11 +1321,11 @@ export function ScheduleShiftFlow({
               Schedule a Shift
             </h1>
             <p className={["mt-4 max-w-2xl text-[17px] leading-7", isLight ? "text-ink/68" : "text-white/68"].join(" ")}>
-              Complete each section, then review the shift plan before choosing a design-only action.
+              Complete each section, then review the shift plan before creating a scheduled shift.
             </p>
           </div>
           <div className="w-fit rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-sm text-white/62">
-            Design preview only
+            Connected to shift API
           </div>
         </div>
 
@@ -1333,6 +1397,7 @@ export function ScheduleShiftFlow({
               {currentStep.id === "preview" ? (
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                   <PreviewMessageButton
+                    disabled={isSubmitting}
                     onClick={() => {
                       setActionNotice(null);
                       setShowVoteInfo(false);
@@ -1348,7 +1413,7 @@ export function ScheduleShiftFlow({
                         </InfoCallout>
                       </div>
                     ) : null}
-                    <FlowButton onClick={onCancel}>Cancel</FlowButton>
+                    <FlowButton onClick={onCancel} disabled={isSubmitting}>Cancel</FlowButton>
                     <div className="flex gap-2">
                       <button
                         type="button"
@@ -1356,30 +1421,31 @@ export function ScheduleShiftFlow({
                           setActionNotice(null);
                           setShowVoteInfo((value) => !value);
                         }}
+                        disabled={isSubmitting}
                         className="inline-flex min-h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/14 bg-white/8 text-white outline-none transition duration-200 hover:border-action/60 hover:text-action-dark active:scale-95 focus-visible:ring-2 focus-visible:ring-action-focus focus-visible:ring-offset-2 focus-visible:ring-offset-black"
                         aria-expanded={showVoteInfo}
                         aria-label="Show voting information"
                       >
                         <SFSymbol name="info.circle" className="h-5 w-5" />
                       </button>
-                      <FlowButton variant="ghost" onClick={() => showDesignOnlyNotice("Vote")}>
-                        Vote
+                      <FlowButton variant="ghost" onClick={() => void handleSubmit("vote")} disabled={isSubmitting}>
+                        {isSubmitting ? "Working..." : "Vote"}
                       </FlowButton>
                     </div>
-                    <FlowButton variant="primary" onClick={() => showDesignOnlyNotice("Schedule")}>
-                      Schedule
+                    <FlowButton variant="primary" onClick={() => void handleSubmit("schedule")} disabled={isSubmitting}>
+                      {isSubmitting ? "Scheduling..." : "Schedule"}
                     </FlowButton>
                   </div>
                 </div>
               ) : (
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <FlowButton onClick={onCancel}>Cancel</FlowButton>
+                  <FlowButton onClick={onCancel} disabled={isSubmitting}>Cancel</FlowButton>
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                     {validationMessage && !canContinueCurrentStep() ? (
                       <p className="text-sm text-white/48">{validationMessage}</p>
                     ) : null}
-                    {currentStepIndex > 0 ? <FlowButton onClick={handleBack}>Back</FlowButton> : null}
-                    <FlowButton variant="primary" onClick={handleNext} disabled={!canContinueCurrentStep()}>
+                    {currentStepIndex > 0 ? <FlowButton onClick={handleBack} disabled={isSubmitting}>Back</FlowButton> : null}
+                    <FlowButton variant="primary" onClick={handleNext} disabled={!canContinueCurrentStep() || isSubmitting}>
                       {currentStep.id === "notes" ? "Preview" : "Continue"}
                     </FlowButton>
                   </div>
@@ -1387,7 +1453,17 @@ export function ScheduleShiftFlow({
               )}
 
               {actionNotice ? (
-                <p className="mt-4 rounded-lg border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white/62" aria-live="polite">
+                <p
+                  className={[
+                    "mt-4 rounded-lg border px-4 py-3 text-sm",
+                    actionTone === "success"
+                      ? "border-emerald-400/24 bg-emerald-400/10 text-emerald-100"
+                      : actionTone === "error"
+                        ? "border-red-400/24 bg-red-400/10 text-red-100"
+                        : "border-white/10 bg-white/[0.04] text-white/62",
+                  ].join(" ")}
+                  aria-live="polite"
+                >
                   {actionNotice}
                 </p>
               ) : null}

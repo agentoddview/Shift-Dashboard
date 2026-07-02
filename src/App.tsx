@@ -5,21 +5,26 @@ import { AuthDialog, type AuthDialogMode } from "./components/AuthDialog";
 import { DashboardShell } from "./components/DashboardShell";
 import { NoShiftPage } from "./components/NoShiftPage";
 import { RoleCard } from "./components/RoleCard";
-import { ScheduleShiftFlow } from "./components/ScheduleShiftFlow";
+import { ScheduleShiftFlow, type ScheduleSubmitMode } from "./components/ScheduleShiftFlow";
 import {
-  ConfirmedRolePlaceholderPage,
-  JoinShiftPromptPage,
+  CurrentShiftSummaryPage,
   ShiftLoadingPage,
   ShiftServiceErrorPage,
 } from "./components/ShiftRoleStatePages";
 import { roles } from "./data/roles";
 import { createScheduleGamesFromConfig } from "./data/schedule";
 import {
+  cancelShift,
+  createShift,
+  endShift,
   getCurrentShift,
   getMyShiftStatus,
   getShiftConfig,
+  startShift,
+  ShiftApiError,
   type CurrentShift,
   type MyShiftStatus,
+  type ShiftPayload,
   type ShiftConfig,
 } from "./shifts";
 
@@ -42,6 +47,9 @@ export default function App() {
   const [isShiftLoading, setIsShiftLoading] = useState(true);
   const [isRefreshingShift, setIsRefreshingShift] = useState(false);
   const [shiftError, setShiftError] = useState<string | null>(null);
+  const [pendingShiftAction, setPendingShiftAction] = useState<"cancel" | "start" | "end" | null>(null);
+  const [shiftActionNotice, setShiftActionNotice] = useState<string | null>(null);
+  const [shiftActionError, setShiftActionError] = useState<string | null>(null);
   const scheduleFlowGames = useMemo(() => createScheduleGamesFromConfig(shiftConfig?.games), [shiftConfig?.games]);
 
   const loadShiftState = useCallback(async (refreshOnly = false) => {
@@ -61,7 +69,7 @@ export default function App() {
       ]);
 
       setShiftConfig(config);
-      setCurrentShift(status.currentShift ?? current.shift ?? null);
+      setCurrentShift(status.currentShift ?? status.nextScheduledShift ?? current.shift ?? null);
       setMyShiftStatus(status);
     } catch (error) {
       setShiftError(error instanceof Error ? error.message : "Shift service could not be reached.");
@@ -117,9 +125,8 @@ export default function App() {
       }) => {
         const accountComplete = myShiftStatus ? myShiftStatus.canAccessShifts : hasCompleteAccount(user);
         const accountMenuUser = user?.robloxUserId ? user : null;
-        const selectedCurrentShift = myShiftStatus?.currentShift ?? currentShift;
+        const selectedCurrentShift = myShiftStatus?.currentShift ?? myShiftStatus?.nextScheduledShift ?? currentShift;
         const canManageShifts = Boolean(myShiftStatus?.canManageShifts);
-        const isConfirmedInShiftServer = Boolean(myShiftStatus?.confirmedInActiveShiftServer);
         const isSupervisorRole = selectedRole?.title === "Supervisor";
         const hasCurrentShift = Boolean(selectedCurrentShift);
         const hubDeepLink = shiftConfig?.hubDeepLink ?? null;
@@ -130,6 +137,8 @@ export default function App() {
           if (accountComplete) {
             setSelectedRole(role);
             setIsSchedulingShift(false);
+            setShiftActionNotice(null);
+            setShiftActionError(null);
             window.history.pushState(null, "", role.href);
             return;
           }
@@ -148,6 +157,8 @@ export default function App() {
           await loadShiftState(true);
           setSelectedRole(null);
           setIsSchedulingShift(false);
+          setShiftActionNotice(null);
+          setShiftActionError(null);
           window.history.pushState(null, "", "#role-selection-title");
         }
 
@@ -159,11 +170,15 @@ export default function App() {
         function handleBackToRoles() {
           setSelectedRole(null);
           setIsSchedulingShift(false);
+          setShiftActionNotice(null);
+          setShiftActionError(null);
           window.history.pushState(null, "", "#role-selection-title");
         }
 
         function handleOpenScheduleShift() {
           if (!canManageShifts) return;
+          setShiftActionNotice(null);
+          setShiftActionError(null);
           setIsSchedulingShift(true);
           window.history.pushState(null, "", "#schedule-shift");
         }
@@ -171,6 +186,78 @@ export default function App() {
         function handleCancelScheduleShift() {
           setIsSchedulingShift(false);
           window.history.pushState(null, "", selectedRole?.href ?? "#supervisor");
+        }
+
+        async function handleSubmitShift(payload: ShiftPayload, _mode: ScheduleSubmitMode) {
+          await createShift(payload);
+        }
+
+        async function handleScheduleSuccess(mode: ScheduleSubmitMode) {
+          setShiftActionError(null);
+          setShiftActionNotice(
+            mode === "vote"
+              ? "Shift vote created. Discord vote collection will be connected in a later phase."
+              : "Shift scheduled.",
+          );
+          await loadShiftState(true);
+          setIsSchedulingShift(false);
+          window.history.pushState(null, "", selectedRole?.href ?? "#supervisor");
+        }
+
+        function handleEditShift() {
+          setShiftActionError(null);
+          setShiftActionNotice("Edit shift is coming soon. No backend request was sent.");
+        }
+
+        function getShiftActionError(error: unknown) {
+          if (error instanceof ShiftApiError && error.status === 401) {
+            setAuthDialogMode("login");
+            setIsAuthDialogOpen(true);
+          }
+
+          return error instanceof Error ? error.message : "The shift could not be updated. Try again.";
+        }
+
+        async function runShiftAction(action: "cancel" | "start" | "end") {
+          if (!selectedCurrentShift || pendingShiftAction) {
+            return;
+          }
+
+          const copy = {
+            cancel: {
+              confirm: "Cancel this scheduled shift?",
+              success: "Shift canceled.",
+              run: cancelShift,
+            },
+            start: {
+              confirm: "Start this shift now?",
+              success: "Shift started.",
+              run: startShift,
+            },
+            end: {
+              confirm: "End this active shift?",
+              success: "Shift ended.",
+              run: endShift,
+            },
+          }[action];
+
+          if (!window.confirm(copy.confirm)) {
+            return;
+          }
+
+          setPendingShiftAction(action);
+          setShiftActionNotice(null);
+          setShiftActionError(null);
+
+          try {
+            await copy.run(selectedCurrentShift.id);
+            setShiftActionNotice(copy.success);
+            await loadShiftState(true);
+          } catch (error) {
+            setShiftActionError(getShiftActionError(error));
+          } finally {
+            setPendingShiftAction(null);
+          }
         }
 
         const showSchedulePage =
@@ -184,24 +271,8 @@ export default function App() {
         const showShiftErrorPage = Boolean(selectedRole && accountComplete && shiftError);
         const showNoShiftPage =
           Boolean(selectedRole && accountComplete && !hasCurrentShift && !isShiftLoading && !shiftError);
-        const showJoinShiftPage =
-          Boolean(
-            selectedRole &&
-              accountComplete &&
-              selectedCurrentShift &&
-              !isConfirmedInShiftServer &&
-              !isShiftLoading &&
-              !shiftError,
-          );
-        const showConfirmedPlaceholderPage =
-          Boolean(
-            selectedRole &&
-              accountComplete &&
-              selectedCurrentShift &&
-              isConfirmedInShiftServer &&
-              !isShiftLoading &&
-              !shiftError,
-          );
+        const showCurrentShiftPage =
+          Boolean(selectedRole && accountComplete && selectedCurrentShift && !isShiftLoading && !shiftError);
         const shiftHostName =
           user?.displayName ||
           user?.username ||
@@ -227,6 +298,8 @@ export default function App() {
                 hostName={shiftHostName}
                 hostAvatarUrl={shiftHostAvatarUrl}
                 onCancel={handleCancelScheduleShift}
+                onSubmitShift={handleSubmitShift}
+                onSubmitSuccess={handleScheduleSuccess}
               />
             ) : showShiftLoadingPage && selectedRole ? (
               <ShiftLoadingPage
@@ -252,22 +325,23 @@ export default function App() {
                 onBack={handleBackToRoles}
                 onScheduleShift={handleOpenScheduleShift}
               />
-            ) : showJoinShiftPage && selectedRole && selectedCurrentShift ? (
-              <JoinShiftPromptPage
+            ) : showCurrentShiftPage && selectedRole && selectedCurrentShift ? (
+              <CurrentShiftSummaryPage
                 roleTitle={selectedRole.title}
                 theme={theme}
                 currentShift={selectedCurrentShift}
+                canManageShifts={Boolean(isSupervisorRole && canManageShifts)}
                 hubDeepLink={hubDeepLink}
                 isRefreshing={isRefreshingShift}
+                pendingAction={pendingShiftAction}
+                actionNotice={shiftActionNotice}
+                actionError={shiftActionError}
                 onBack={handleBackToRoles}
                 onRefresh={() => void loadShiftState(true)}
-              />
-            ) : showConfirmedPlaceholderPage && selectedRole && selectedCurrentShift ? (
-              <ConfirmedRolePlaceholderPage
-                roleTitle={selectedRole.title}
-                theme={theme}
-                currentShift={selectedCurrentShift}
-                onBack={handleBackToRoles}
+                onEdit={handleEditShift}
+                onCancelShift={() => void runShiftAction("cancel")}
+                onStartShift={() => void runShiftAction("start")}
+                onEndShift={() => void runShiftAction("end")}
               />
             ) : (
               <main className="flex flex-1 items-center px-4 py-10 sm:px-6 lg:px-8">
