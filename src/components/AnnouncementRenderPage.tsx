@@ -12,6 +12,10 @@ type AnnouncementRenderPayload = {
   notes?: string;
   hostName?: string;
   hostAvatarUrl?: string | null;
+  voting?: {
+    enabled?: boolean;
+    minAttendance?: number | null;
+  };
 };
 
 function decodeBase64UrlJson(value: string) {
@@ -103,6 +107,7 @@ export function AnnouncementRenderPage() {
           notes={payload.notes ?? ""}
           hostName={payload.hostName?.trim() || "Shift Supervisor"}
           hostAvatarUrl={payload.hostAvatarUrl ?? null}
+          voting={payload.voting}
         />
       </div>
     </main>

@@ -791,7 +791,19 @@ export type AnnouncementImagePreviewProps = {
   notes: string;
   hostName: string;
   hostAvatarUrl?: string | null;
+  voting?: {
+    enabled?: boolean;
+    minAttendance?: number | null;
+  };
 };
+
+function getAttendanceCallout(voting: AnnouncementImagePreviewProps["voting"]) {
+  if (typeof voting?.minAttendance === "number" && voting.minAttendance > 0) {
+    return `Minimum attendance: ${voting.minAttendance} before shift time.`;
+  }
+
+  return "Attendance vote open until the shift time.";
+}
 
 export function AnnouncementImageCard({
   selectedGame,
@@ -802,10 +814,12 @@ export function AnnouncementImageCard({
   notes,
   hostName,
   hostAvatarUrl,
+  voting,
 }: AnnouncementImagePreviewProps) {
   const timeSummary = getTimeSummary(date, time, timezone);
   const notesText = notes.trim() || "No additional notes provided.";
   const showMbtaLogo = isMbtaGame(selectedGame);
+  const attendanceCallout = getAttendanceCallout(voting);
 
   return (
     <div
@@ -908,7 +922,7 @@ export function AnnouncementImageCard({
 
         <div className="announcement-glass-shadow mt-6 flex flex-col gap-3 rounded-lg border border-action/34 bg-black/36 p-4 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
           <p className="text-[17px] font-semibold text-white">React if you plan on attending.</p>
-          <p className="text-sm text-white/78">Attendance vote open until the shift time.</p>
+          <p className="text-sm text-white/78">{attendanceCallout}</p>
         </div>
       </div>
     </div>
