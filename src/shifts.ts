@@ -139,13 +139,23 @@ export type ShiftPlayerPresence = {
   displayName?: string | null;
   role?: string | null;
   team?: string | null;
+  teamColor?: string | null;
+  rank?: string | null;
+  groupRank?: number | string | null;
   routeCode?: string | null;
   vehicle?: string | null;
+  bus?: string | null;
   currentStopCode?: string | null;
+  speedMph?: number | null;
+  miles?: number | null;
+  cash?: number | null;
+  stopsServed?: number | null;
+  freedriveEnabled?: boolean | null;
   status?: string | null;
   position?: Record<string, number> | null;
   joinedAt?: string | null;
   lastSeenAt?: string | null;
+  updatedAt?: string | null;
 };
 
 export type ShiftBusPresence = {
