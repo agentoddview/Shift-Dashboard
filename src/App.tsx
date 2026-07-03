@@ -63,7 +63,8 @@ const shiftActionCopy: Record<
   },
   end: {
     title: "End active shift?",
-    description: "This ends the current shift and returns the dashboard to the no-shift state.",
+    description:
+      "This ends the current shift, closes hub routing, marks the active Roblox server offline, and returns the dashboard to the no-shift state.",
     confirmLabel: "End shift",
     success: "Shift ended.",
     tone: "danger",
@@ -431,8 +432,12 @@ function ShiftDashboardApp() {
                 liveState={shiftLiveState}
                 activeServer={myShiftStatus?.activeServer ?? null}
                 isRefreshing={isRefreshingShift}
+                canManageShifts={Boolean(isSupervisorRole && canManageShifts)}
+                pendingAction={pendingShiftAction}
+                actionError={shiftActionError}
                 onBack={handleBackToRoles}
                 onRefresh={() => void loadShiftState(true)}
+                onEndShift={() => requestShiftAction("end")}
               />
             ) : showConfirmedRolePage && selectedRole && selectedCurrentShift ? (
               <ConfirmedRolePlaceholderPage

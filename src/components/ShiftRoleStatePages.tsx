@@ -778,17 +778,29 @@ export function JoinShiftPromptPage({
   liveState,
   activeServer,
   isRefreshing,
+  canManageShifts = false,
+  pendingAction,
+  actionError,
   onBack,
   onRefresh,
+  onEndShift,
 }: ShiftRolePageBaseProps & {
   currentShift: CurrentShift;
   hubDeepLink: string | null;
   liveState?: ShiftLiveState | null;
   activeServer?: ShiftServerState | null;
   isRefreshing: boolean;
+  canManageShifts?: boolean;
+  pendingAction?: "cancel" | "start" | "end" | null;
+  actionError?: string | null;
   onRefresh: () => void;
+  onEndShift?: () => void;
 }) {
   const styles = getSurfaceClasses(theme);
+  const normalizedStatus = currentShift.status.toLowerCase();
+  const canEndShift =
+    canManageShifts && Boolean(onEndShift) && (normalizedStatus === "starting" || normalizedStatus === "active");
+  const isEndingShift = pendingAction === "end";
 
   return (
     <PageFrame roleTitle={roleTitle} theme={theme} icon="map.pin" label={roleTitle} title="Join the active shift server." onBack={onBack}>
@@ -813,7 +825,22 @@ export function JoinShiftPromptPage({
           {isRefreshing ? "Checking..." : "Check status"}
         </button>
         <PrimaryLink href={hubDeepLink}>Open Roblox hub</PrimaryLink>
+        {canEndShift ? (
+          <ActionButton variant="danger" disabled={Boolean(pendingAction)} onClick={onEndShift!}>
+            {isEndingShift ? "Ending..." : "End shift"}
+          </ActionButton>
+        ) : null}
       </div>
+      {canEndShift ? (
+        <p className={["mx-auto mt-4 max-w-2xl text-sm leading-6", styles.muted].join(" ")}>
+          Ending the shift stops hub routing and marks the active Roblox server closed for this shift.
+        </p>
+      ) : null}
+      {actionError ? (
+        <p className="mx-auto mt-4 max-w-2xl rounded-lg border border-red-400/24 bg-red-400/10 px-4 py-3 text-sm text-red-100" aria-live="polite">
+          {actionError}
+        </p>
+      ) : null}
     </PageFrame>
   );
 }
