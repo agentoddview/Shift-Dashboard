@@ -18,7 +18,6 @@ import {
 import { roles } from "./data/roles";
 import { createScheduleGamesFromConfig } from "./data/schedule";
 import {
-  announceShift,
   cancelShift,
   createShift,
   endShift,
@@ -37,7 +36,7 @@ import {
 
 const AUTH_DIALOG_STORAGE_KEY = "shiftDashboardAuthDialogMode";
 type Role = (typeof roles)[number];
-type ShiftAction = "announce" | "cancel" | "start" | "end";
+type ShiftAction = "cancel" | "start" | "end";
 
 const shiftActionCopy: Record<
   ShiftAction,
@@ -49,12 +48,6 @@ const shiftActionCopy: Record<
     tone?: "primary" | "danger";
   }
 > = {
-  announce: {
-    title: "Queue Discord announcement?",
-    description: "This will queue the current shift for the Discord announcement worker. If dry-run mode is enabled, no real Discord post will be sent.",
-    confirmLabel: "Queue announcement",
-    success: "Discord announcement queued.",
-  },
   cancel: {
     title: "Cancel scheduled shift?",
     description: "This removes the scheduled shift from the active dashboard flow. It will not edit Discord messages or Roblox servers.",
@@ -275,8 +268,8 @@ function ShiftDashboardApp() {
           setShiftActionError(null);
           setShiftActionNotice(
             mode === "vote"
-              ? "Shift vote created. Discord vote collection will be connected in a later phase."
-              : "Shift scheduled.",
+              ? "Shift scheduled with attendance responses. Discord announcement queued automatically."
+              : "Shift scheduled. Discord announcement queued automatically.",
           );
           await loadShiftState(true);
           setIsSchedulingShift(false);
@@ -315,10 +308,6 @@ function ShiftDashboardApp() {
           const action = confirmShiftAction;
           const copy = shiftActionCopy[action];
           const runAction = {
-            announce: async (id: string) => {
-              const result = await announceShift(id);
-              return result.shift;
-            },
             cancel: cancelShift,
             start: startShift,
             end: endShift,
@@ -468,7 +457,6 @@ function ShiftDashboardApp() {
                 onBack={handleBackToRoles}
                 onRefresh={() => void loadShiftState(true)}
                 onEdit={handleEditShift}
-                onAnnounce={() => requestShiftAction("announce")}
                 onCancelShift={() => requestShiftAction("cancel")}
                 onStartShift={() => requestShiftAction("start")}
                 onEndShift={() => requestShiftAction("end")}

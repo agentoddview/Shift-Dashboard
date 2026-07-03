@@ -550,7 +550,7 @@ function InfoCallout({ children }: { children: ReactNode }) {
           <SFSymbol name="info.circle" className="h-4 w-4" />
         </span>
         <div>
-          <p className="font-semibold text-white">Vote before scheduling</p>
+          <p className="font-semibold text-white">Minimum attendance</p>
           <p className="mt-1">{children}</p>
         </div>
       </div>
@@ -737,7 +737,7 @@ function DiscordEmbedPreview({
           </div>
 
           <p className="mt-2 text-sm leading-6 text-white/78">
-            React with the NET emoji for attendance. Use the slot reactions below to claim route support positions.
+            React with the NET emoji to get notified when the shift starts. Use the slot reactions below to claim route support positions.
           </p>
 
           <div className="mt-3 overflow-hidden rounded-lg border border-white/10 bg-[#2b2d31]">
@@ -751,7 +751,7 @@ function DiscordEmbedPreview({
                   </div>
                 </div>
                 <span className="w-fit rounded-full border border-action/40 bg-action/14 px-3 py-1 text-xs font-semibold uppercase tracking-normal text-action-dark">
-                  Attendance Vote Open
+                  Attendance Responses Open
                 </span>
               </div>
 
@@ -795,7 +795,7 @@ function DiscordEmbedPreview({
 
               <div className="mt-4 rounded-lg border border-action/20 bg-action/10 p-3 text-xs leading-5 text-white/72">
                 <p className="font-semibold text-white">Reaction legend</p>
-                <p className="mt-1">NET emoji = attending</p>
+                <p className="mt-1">NET emoji = notify me at shift start</p>
                 <p>Supervisor emoji = supervisor slot</p>
                 <p>TPD emoji = Transit Police slot</p>
               </div>
@@ -827,7 +827,7 @@ function getAttendanceCallout(voting: AnnouncementImagePreviewProps["voting"]) {
     return `Minimum attendance: ${voting.minAttendance} before shift time.`;
   }
 
-  return "Attendance vote open until the shift time.";
+  return "Attendance responses open until the shift time.";
 }
 
 export function AnnouncementImageCard({
@@ -929,7 +929,7 @@ export function AnnouncementImageCard({
         </div>
 
         <div className="announcement-glass-shadow mt-6 flex flex-col gap-3 rounded-lg border border-action/34 bg-black/36 p-4 backdrop-blur-md md:flex-row md:items-center md:justify-between">
-          <p className="text-[17px] font-semibold text-white">React if you plan on attending.</p>
+          <p className="text-[17px] font-semibold text-white">React with the NET emoji to be notified.</p>
           <p className="text-sm text-white/78">{attendanceCallout}</p>
         </div>
       </div>
@@ -1011,7 +1011,7 @@ function DiscordAnnouncementPreviewModal({
               <DiscordField label="Host">
                 <HostIdentity name={hostName} avatarUrl={hostAvatarUrl} size="sm" />
               </DiscordField>
-              <DiscordField label="Status">Attendance Vote Open</DiscordField>
+              <DiscordField label="Status">Attendance Responses Open</DiscordField>
             </div>
           </aside>
 
@@ -1067,7 +1067,7 @@ function ShiftPreviewStep({
   return (
     <div className="space-y-6 schedule-preview-enter">
       <StepHeader icon="checkmark" label="Final Review" title="Preview shift">
-        Confirm the shift plan before choosing whether to collect attendance votes or schedule it later.
+        Confirm the shift plan before scheduling it or setting a minimum attendance expectation.
       </StepHeader>
 
       <div className="grid gap-3 md:grid-cols-2">
@@ -1309,7 +1309,7 @@ export function ScheduleShiftFlow({
 
     setIsSubmitting(true);
     setActionTone("neutral");
-    setActionNotice(mode === "vote" ? "Creating shift vote..." : "Scheduling shift...");
+    setActionNotice(mode === "vote" ? "Scheduling with attendance responses..." : "Scheduling shift...");
     setShowVoteInfo(false);
     setIsDiscordPreviewOpen(false);
 
@@ -1318,8 +1318,8 @@ export function ScheduleShiftFlow({
       setActionTone("success");
       setActionNotice(
         mode === "vote"
-          ? "Shift vote created. Discord vote collection will be connected in a later phase."
-          : "Shift scheduled. Current shift status is being refreshed.",
+          ? "Shift scheduled with attendance responses. Discord announcement queued automatically."
+          : "Shift scheduled. Discord announcement queued automatically.",
       );
 
       window.setTimeout(() => {
@@ -1441,8 +1441,8 @@ export function ScheduleShiftFlow({
                     {showVoteInfo ? (
                       <div className="schedule-step-enter sm:absolute sm:bottom-full sm:right-24 sm:mb-3 sm:w-96">
                         <InfoCallout>
-                          Voting allows you to have a minimum shift count for attendance, and if you don't get enough
-                          votes for attendance before the date, the shift will not be hosted.
+                          Attendance responses let you set a minimum expected turnout. If not enough people react
+                          before the shift time, the shift may not be hosted.
                         </InfoCallout>
                       </div>
                     ) : null}
@@ -1457,12 +1457,12 @@ export function ScheduleShiftFlow({
                         disabled={isSubmitting}
                         className="inline-flex min-h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/14 bg-white/8 text-white outline-none transition duration-200 hover:border-action/60 hover:text-action-dark active:scale-95 focus-visible:ring-2 focus-visible:ring-action-focus focus-visible:ring-offset-2 focus-visible:ring-offset-black"
                         aria-expanded={showVoteInfo}
-                        aria-label="Show voting information"
+                        aria-label="Show minimum attendance information"
                       >
                         <SFSymbol name="info.circle" className="h-5 w-5" />
                       </button>
                       <FlowButton variant="ghost" onClick={() => void handleSubmit("vote")} disabled={isSubmitting}>
-                        {isSubmitting ? "Working..." : "Vote"}
+                        {isSubmitting ? "Working..." : "Attendance responses"}
                       </FlowButton>
                     </div>
                     <FlowButton variant="primary" onClick={() => void handleSubmit("schedule")} disabled={isSubmitting}>

@@ -206,15 +206,6 @@ type ShiftResponse = {
   shift: CurrentShift;
 };
 
-type AnnounceShiftResponse = {
-  shift: CurrentShift;
-  announcement?: ShiftDiscordMessage | null;
-  queued?: boolean;
-  status?: string;
-  botConfigured?: boolean;
-  message?: string;
-};
-
 export class ShiftApiError extends Error {
   status: number;
   code: string | null;
@@ -422,11 +413,4 @@ export async function endShift(id: string) {
     method: "POST",
   });
   return response.shift;
-}
-
-export async function announceShift(id: string) {
-  const response = await fetchShiftJson<AnnounceShiftResponse>(`/shifts/${encodeURIComponent(id)}/announce`, {
-    method: "POST",
-  });
-  return response;
 }

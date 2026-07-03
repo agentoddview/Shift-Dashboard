@@ -42,9 +42,9 @@ function getAnnouncementStatus(shift: CurrentShift) {
   const announcement = shift.discord?.announcement;
   if (!announcement) {
     return {
-      label: "Not announced",
+      label: "Queue pending",
       tone: "muted" as const,
-      detail: "Discord announcement has not been queued yet.",
+      detail: "Discord announcements are queued automatically when a shift is scheduled. Refresh if this does not update.",
       url: null,
     };
   }
@@ -444,7 +444,6 @@ export function CurrentShiftSummaryPage({
   onBack,
   onRefresh,
   onEdit,
-  onAnnounce,
   onCancelShift,
   onStartShift,
   onEndShift,
@@ -453,12 +452,11 @@ export function CurrentShiftSummaryPage({
   canManageShifts: boolean;
   hubDeepLink: string | null;
   isRefreshing: boolean;
-  pendingAction: "announce" | "cancel" | "start" | "end" | null;
+  pendingAction: "cancel" | "start" | "end" | null;
   actionNotice: string | null;
   actionError: string | null;
   onRefresh: () => void;
   onEdit: () => void;
-  onAnnounce: () => void;
   onCancelShift: () => void;
   onStartShift: () => void;
   onEndShift: () => void;
@@ -469,7 +467,6 @@ export function CurrentShiftSummaryPage({
   const timeParts = formatShiftTimeParts(currentShift);
   const normalizedStatus = currentShift.status.toLowerCase();
   const canEditOrCancelOrStart = canManageShifts && normalizedStatus === "scheduled";
-  const canAnnounce = canManageShifts && ["scheduled", "starting", "active"].includes(normalizedStatus);
   const canEnd = canManageShifts && (normalizedStatus === "starting" || normalizedStatus === "active");
   const isActionPending = pendingAction !== null;
   const announcementStatus = getAnnouncementStatus(currentShift);
@@ -592,7 +589,7 @@ export function CurrentShiftSummaryPage({
                 <p className={["text-sm font-semibold", styles.text].join(" ")}>Shift controls</p>
                 <p className={["mt-1 text-sm leading-6", styles.muted].join(" ")}>
                   {canManageShifts
-                    ? "Supervisor actions are available for the current shift status."
+                    ? "Supervisor actions are available for the current shift status. Discord announcements are automatic."
                     : "Management actions require Discord Supervisor+ permissions."}
                 </p>
               </div>
@@ -600,11 +597,6 @@ export function CurrentShiftSummaryPage({
               <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
                 {hubDeepLink && (normalizedStatus === "starting" || normalizedStatus === "active") ? (
                   <PrimaryLink href={hubDeepLink}>Open Roblox hub</PrimaryLink>
-                ) : null}
-                {canAnnounce ? (
-                  <ActionButton variant="ghost" disabled={isActionPending} onClick={onAnnounce}>
-                    {pendingAction === "announce" ? "Queueing..." : "Announce in Discord"}
-                  </ActionButton>
                 ) : null}
                 {canEditOrCancelOrStart ? (
                   <>
