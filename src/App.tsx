@@ -10,6 +10,8 @@ import { RoleCard } from "./components/RoleCard";
 import { ScheduleShiftFlow, type ScheduleSubmitMode } from "./components/ScheduleShiftFlow";
 import {
   CurrentShiftSummaryPage,
+  ConfirmedRolePlaceholderPage,
+  JoinShiftPromptPage,
   ShiftLoadingPage,
   ShiftServiceErrorPage,
 } from "./components/ShiftRoleStatePages";
@@ -23,12 +25,14 @@ import {
   getCurrentShift,
   getMyShiftStatus,
   getShiftConfig,
+  getShiftLive,
   startShift,
   ShiftApiError,
   type CurrentShift,
   type MyShiftStatus,
   type ShiftPayload,
   type ShiftConfig,
+  type ShiftLiveState,
 } from "./shifts";
 
 const AUTH_DIALOG_STORAGE_KEY = "shiftDashboardAuthDialogMode";
@@ -93,6 +97,7 @@ function ShiftDashboardApp() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [shiftConfig, setShiftConfig] = useState<ShiftConfig | null>(null);
   const [currentShift, setCurrentShift] = useState<CurrentShift | null>(null);
+  const [shiftLiveState, setShiftLiveState] = useState<ShiftLiveState | null>(null);
   const [myShiftStatus, setMyShiftStatus] = useState<MyShiftStatus | null>(null);
   const [isShiftLoading, setIsShiftLoading] = useState(true);
   const [isRefreshingShift, setIsRefreshingShift] = useState(false);
@@ -118,11 +123,27 @@ function ShiftDashboardApp() {
         getCurrentShift(),
         getMyShiftStatus(),
       ]);
+      const nextShift = status.currentShift ?? status.nextScheduledShift ?? current.shift ?? null;
+      const nextShiftStatus = nextShift?.status?.toLowerCase() ?? "";
+      const shouldLoadLiveState =
+        Boolean(status.canAccessShifts && nextShift?.id) &&
+        (nextShiftStatus === "starting" || nextShiftStatus === "active");
+      let nextLiveState: ShiftLiveState | null = null;
+
+      if (shouldLoadLiveState && nextShift?.id) {
+        try {
+          nextLiveState = await getShiftLive(nextShift.id);
+        } catch {
+          nextLiveState = null;
+        }
+      }
 
       setShiftConfig(config);
-      setCurrentShift(status.currentShift ?? status.nextScheduledShift ?? current.shift ?? null);
+      setCurrentShift(nextShift);
+      setShiftLiveState(nextLiveState);
       setMyShiftStatus(status);
     } catch (error) {
+      setShiftLiveState(null);
       setShiftError(error instanceof Error ? error.message : "Shift service could not be reached.");
     } finally {
       setIsShiftLoading(false);
@@ -181,6 +202,9 @@ function ShiftDashboardApp() {
         const isSupervisorRole = selectedRole?.title === "Supervisor";
         const hasCurrentShift = Boolean(selectedCurrentShift);
         const hubDeepLink = shiftConfig?.hubDeepLink ?? null;
+        const selectedShiftStatus = selectedCurrentShift?.status?.toLowerCase() ?? "";
+        const isSelectedShiftActive = selectedShiftStatus === "starting" || selectedShiftStatus === "active";
+        const isConfirmedInActiveShift = Boolean(myShiftStatus?.confirmedInActiveShiftServer);
 
         function handleRoleClick(event: MouseEvent<HTMLAnchorElement>, role: Role) {
           event.preventDefault();
@@ -327,8 +351,35 @@ function ShiftDashboardApp() {
         const showShiftErrorPage = Boolean(selectedRole && accountComplete && shiftError);
         const showNoShiftPage =
           Boolean(selectedRole && accountComplete && !hasCurrentShift && !isShiftLoading && !shiftError);
+        const showJoinShiftPromptPage =
+          Boolean(
+            selectedRole &&
+              accountComplete &&
+              selectedCurrentShift &&
+              isSelectedShiftActive &&
+              !isConfirmedInActiveShift &&
+              !isShiftLoading &&
+              !shiftError,
+          );
+        const showConfirmedRolePage =
+          Boolean(
+            selectedRole &&
+              accountComplete &&
+              selectedCurrentShift &&
+              isSelectedShiftActive &&
+              isConfirmedInActiveShift &&
+              !isShiftLoading &&
+              !shiftError,
+          );
         const showCurrentShiftPage =
-          Boolean(selectedRole && accountComplete && selectedCurrentShift && !isShiftLoading && !shiftError);
+          Boolean(
+            selectedRole &&
+              accountComplete &&
+              selectedCurrentShift &&
+              !isSelectedShiftActive &&
+              !isShiftLoading &&
+              !shiftError,
+          );
         const shiftHostName =
           user?.displayName ||
           user?.username ||
@@ -381,6 +432,27 @@ function ShiftDashboardApp() {
                 theme={theme}
                 onBack={handleBackToRoles}
                 onScheduleShift={handleOpenScheduleShift}
+              />
+            ) : showJoinShiftPromptPage && selectedRole && selectedCurrentShift ? (
+              <JoinShiftPromptPage
+                roleTitle={selectedRole.title}
+                theme={theme}
+                currentShift={selectedCurrentShift}
+                hubDeepLink={hubDeepLink}
+                liveState={shiftLiveState}
+                activeServer={myShiftStatus?.activeServer ?? null}
+                isRefreshing={isRefreshingShift}
+                onBack={handleBackToRoles}
+                onRefresh={() => void loadShiftState(true)}
+              />
+            ) : showConfirmedRolePage && selectedRole && selectedCurrentShift ? (
+              <ConfirmedRolePlaceholderPage
+                roleTitle={selectedRole.title}
+                theme={theme}
+                currentShift={selectedCurrentShift}
+                liveState={shiftLiveState}
+                activePresence={myShiftStatus?.activeShiftPresence ?? null}
+                onBack={handleBackToRoles}
               />
             ) : showCurrentShiftPage && selectedRole && selectedCurrentShift ? (
               <CurrentShiftSummaryPage

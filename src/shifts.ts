@@ -116,6 +116,8 @@ export type MyShiftStatus = {
   canAccessShifts: boolean;
   canManageShifts: boolean;
   confirmedInActiveShiftServer: boolean;
+  activeShiftPresence?: ShiftPlayerPresence | null;
+  activeServer?: ShiftServerState | null;
   currentShift: CurrentShift | null;
   nextScheduledShift?: CurrentShift | null;
   user?: {
@@ -127,6 +129,57 @@ export type MyShiftStatus = {
     discordDisplayName?: string | null;
   } | null;
   permissions?: ShiftPermissions;
+};
+
+export type ShiftPlayerPresence = {
+  shiftId?: string;
+  serverId?: number | string | null;
+  robloxUserId?: number | string | null;
+  username?: string | null;
+  displayName?: string | null;
+  role?: string | null;
+  team?: string | null;
+  routeCode?: string | null;
+  vehicle?: string | null;
+  currentStopCode?: string | null;
+  status?: string | null;
+  position?: Record<string, number> | null;
+  joinedAt?: string | null;
+  lastSeenAt?: string | null;
+};
+
+export type ShiftBusPresence = {
+  shiftId?: string;
+  serverId?: number | string | null;
+  vehicleId: string;
+  vehicleName?: string | null;
+  vehicleType?: string | null;
+  routeCode?: string | null;
+  operatorRobloxUserId?: number | string | null;
+  operatorUsername?: string | null;
+  status?: string | null;
+  speedMph?: number | null;
+  team?: string | null;
+  mode?: string | null;
+  position?: Record<string, number> | null;
+  lastSeenAt?: string | null;
+  updatedAt?: string | null;
+};
+
+export type ShiftLiveState = {
+  shift: CurrentShift;
+  server?: ShiftServerState | null;
+  players: ShiftPlayerPresence[];
+  buses: ShiftBusPresence[];
+  counts?: {
+    players?: number;
+    buses?: number;
+  };
+  staleSeconds?: {
+    players?: number;
+    buses?: number;
+  };
+  lastUpdatedAt?: string | null;
 };
 
 export type ShiftPayload = {
@@ -308,6 +361,8 @@ export async function getMyShiftStatus() {
     canAccessShifts: Boolean(status.canAccessShifts),
     canManageShifts: Boolean(status.canManageShifts),
     confirmedInActiveShiftServer: Boolean(status.confirmedInActiveShiftServer),
+    activeShiftPresence: status.activeShiftPresence ?? null,
+    activeServer: status.activeServer ?? null,
     currentShift: status.currentShift ?? null,
     nextScheduledShift: status.nextScheduledShift ?? null,
   };
@@ -316,6 +371,10 @@ export async function getMyShiftStatus() {
 export async function getShift(id: string) {
   const response = await fetchShiftJson<ShiftResponse>(`/shifts/${encodeURIComponent(id)}`);
   return response.shift;
+}
+
+export async function getShiftLive(id: string) {
+  return fetchShiftJson<ShiftLiveState>(`/shifts/${encodeURIComponent(id)}/live`);
 }
 
 export async function createShift(payload: ShiftPayload) {

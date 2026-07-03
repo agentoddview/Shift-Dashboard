@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { CurrentShift } from "../shifts";
+import type { CurrentShift, ShiftLiveState, ShiftPlayerPresence, ShiftServerState } from "../shifts";
 import { SFSymbol } from "./SFSymbol";
 
 type Theme = "dark" | "light";
@@ -194,6 +194,22 @@ function formatShiftTimeParts(shift: CurrentShift) {
   };
 }
 
+function formatRelativeTime(value: string | null | undefined) {
+  if (!value) return "No recent update";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "No recent update";
+
+  const diffSeconds = Math.max(0, Math.round((Date.now() - date.getTime()) / 1000));
+  if (diffSeconds < 10) return "just now";
+  if (diffSeconds < 60) return `${diffSeconds}s ago`;
+
+  const diffMinutes = Math.round(diffSeconds / 60);
+  if (diffMinutes < 60) return `${diffMinutes}m ago`;
+
+  const diffHours = Math.round(diffMinutes / 60);
+  return `${diffHours}h ago`;
+}
+
 function getCurrentShiftCopy(status: string) {
   const normalizedStatus = status.toLowerCase();
 
@@ -230,6 +246,106 @@ function getCurrentShiftCopy(status: string) {
     title: "Shift details.",
     description: "Review the current private shift information from NET Shifts.",
   };
+}
+
+function LiveStatusTile({
+  theme,
+  label,
+  value,
+  detail,
+}: {
+  theme: Theme;
+  label: string;
+  value: ReactNode;
+  detail?: ReactNode;
+}) {
+  const styles = getSurfaceClasses(theme);
+
+  return (
+    <div className={["rounded-lg border p-4 text-left backdrop-blur-xl", styles.surface].join(" ")}>
+      <p className="text-xs font-semibold uppercase tracking-normal text-white/42">{label}</p>
+      <div className={["mt-2 text-xl font-semibold leading-7", styles.text].join(" ")}>{value}</div>
+      {detail ? <div className={["mt-1 text-sm leading-6", styles.muted].join(" ")}>{detail}</div> : null}
+    </div>
+  );
+}
+
+function LiveStatePanel({
+  theme,
+  liveState,
+  activePresence,
+  activeServer,
+}: {
+  theme: Theme;
+  liveState?: ShiftLiveState | null;
+  activePresence?: ShiftPlayerPresence | null;
+  activeServer?: ShiftServerState | null;
+}) {
+  const styles = getSurfaceClasses(theme);
+  const players = liveState?.counts?.players ?? liveState?.players?.length ?? 0;
+  const buses = liveState?.counts?.buses ?? liveState?.buses?.length ?? 0;
+  const server = activeServer ?? liveState?.server ?? null;
+  const status = server?.status ? formatShiftStatus(server.status) : "Waiting";
+
+  return (
+    <div className={["mt-6 rounded-lg border p-4 text-left backdrop-blur-xl sm:p-5", styles.surface].join(" ")}>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-normal text-action-dark">Live shift check</p>
+          <p className={["mt-1 text-[17px] font-semibold", styles.text].join(" ")}>
+            {activePresence ? "Your Roblox account is confirmed." : "Waiting for your Roblox presence."}
+          </p>
+        </div>
+        <p className={["text-sm leading-6", styles.muted].join(" ")}>
+          Updated {formatRelativeTime(liveState?.lastUpdatedAt ?? server?.heartbeatAt)}
+        </p>
+      </div>
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <LiveStatusTile
+          theme={theme}
+          label="Players"
+          value={players}
+          detail={`Confirmed in server${liveState?.staleSeconds?.players ? ` within ${liveState.staleSeconds.players}s` : ""}`}
+        />
+        <LiveStatusTile
+          theme={theme}
+          label="Buses"
+          value={buses}
+          detail={`Reporting live${liveState?.staleSeconds?.buses ? ` within ${liveState.staleSeconds.buses}s` : ""}`}
+        />
+        <LiveStatusTile
+          theme={theme}
+          label="Server"
+          value={status}
+          detail={server?.heartbeatAt ? `Heartbeat ${formatRelativeTime(server.heartbeatAt)}` : "No heartbeat yet"}
+        />
+      </div>
+
+      {activePresence ? (
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <LiveStatusTile
+            theme={theme}
+            label="Route"
+            value={activePresence.routeCode || "Unassigned"}
+            detail={activePresence.currentStopCode ? `Stop ${activePresence.currentStopCode}` : "No stop reported"}
+          />
+          <LiveStatusTile
+            theme={theme}
+            label="Vehicle"
+            value={activePresence.vehicle || "Not assigned"}
+            detail={activePresence.team || activePresence.role || "No role reported"}
+          />
+          <LiveStatusTile
+            theme={theme}
+            label="Last seen"
+            value={formatRelativeTime(activePresence.lastSeenAt)}
+            detail={activePresence.username || activePresence.displayName || "Linked Roblox account"}
+          />
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 function ShiftSummaryCard({ shift, theme }: { shift: CurrentShift; theme: Theme }) {
@@ -667,12 +783,16 @@ export function JoinShiftPromptPage({
   theme,
   currentShift,
   hubDeepLink,
+  liveState,
+  activeServer,
   isRefreshing,
   onBack,
   onRefresh,
 }: ShiftRolePageBaseProps & {
   currentShift: CurrentShift;
   hubDeepLink: string | null;
+  liveState?: ShiftLiveState | null;
+  activeServer?: ShiftServerState | null;
   isRefreshing: boolean;
   onRefresh: () => void;
 }) {
@@ -684,6 +804,7 @@ export function JoinShiftPromptPage({
         Open the Roblox hub and enter the active private shift. Role tools unlock after your linked Roblox account is confirmed inside the shift server.
       </p>
       <ShiftSummaryCard shift={currentShift} theme={theme} />
+      <LiveStatePanel theme={theme} liveState={liveState} activeServer={activeServer} />
       <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
         <SecondaryButton theme={theme} onClick={onBack}>
           Back to roles
@@ -709,9 +830,13 @@ export function ConfirmedRolePlaceholderPage({
   roleTitle,
   theme,
   currentShift,
+  liveState,
+  activePresence,
   onBack,
 }: ShiftRolePageBaseProps & {
   currentShift: CurrentShift;
+  liveState?: ShiftLiveState | null;
+  activePresence?: ShiftPlayerPresence | null;
 }) {
   const styles = getSurfaceClasses(theme);
 
@@ -721,6 +846,7 @@ export function ConfirmedRolePlaceholderPage({
         Role dashboard coming soon. You are confirmed inside the active shift server.
       </p>
       <ShiftSummaryCard shift={currentShift} theme={theme} />
+      <LiveStatePanel theme={theme} liveState={liveState} activePresence={activePresence} />
       <div className="mt-8 flex justify-center">
         <SecondaryButton theme={theme} onClick={onBack}>
           Back to roles
