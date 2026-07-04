@@ -852,12 +852,12 @@ function SupportClaimAvatar({
   const initials = name.trim().slice(0, 1).toUpperCase() || "S";
 
   return (
-    <span className="relative flex h-12 w-12 shrink-0 items-center justify-center">
-      <span className="announcement-avatar-shadow flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border border-white/16 bg-action/18 text-sm font-semibold text-white">
+    <span className="relative flex h-8 w-8 shrink-0 items-center justify-center">
+      <span className="announcement-avatar-shadow flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border border-white/16 bg-action/18 text-sm font-semibold text-white">
         {avatarUrl ? <img src={avatarUrl} alt="" className="h-full w-full object-cover" /> : initials}
       </span>
       <span
-        className="announcement-no-text-shadow absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border border-white/28 bg-black/78 text-[15px] leading-none shadow-[0_5px_12px_rgba(0,0,0,0.36)]"
+        className="announcement-no-text-shadow absolute -bottom-1 -right-1 text-base leading-none drop-shadow-[0_2px_4px_rgba(0,0,0,0.75)]"
         aria-label={supportType}
       >
         {getSupportEmoji(supportType)}
@@ -915,16 +915,13 @@ function ClaimedSupportCard({ slots }: { slots?: AnnouncementSlotsPayload }) {
             return (
               <div
                 key={`${slot.supportType}-${slot.route}-${slot.discordUserId}`}
-                className="rounded-lg border border-white/12 bg-white/[0.07] p-3"
+                className="rounded-lg border border-white/12 bg-white/[0.07] px-3 py-2"
               >
-                <div className="flex min-w-0 items-center gap-3">
+                <div className="flex min-w-0 items-center gap-2.5">
                   <SupportClaimAvatar name={displayName} avatarUrl={slot.avatarUrl ?? null} supportType={slot.supportType} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="min-w-0 truncate text-lg font-semibold text-white">{displayName}</span>
-                      <RoutePillLabel route={slot.route || "Route"} size="xs" className="ml-auto shrink-0" />
-                    </div>
-                    <p className="mt-0.5 text-xs font-semibold uppercase tracking-normal text-white/48">{slot.supportType}</p>
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <span className="min-w-0 truncate text-sm font-semibold text-white">{displayName}</span>
+                    <RoutePillLabel route={slot.route || "Route"} size="xs" className="shrink-0" />
                   </div>
                 </div>
               </div>
