@@ -809,7 +809,7 @@ export function JoinShiftPromptPage({
   return (
     <PageFrame roleTitle={roleTitle} theme={theme} icon="map.pin" label={roleTitle} title="Join the active shift server." onBack={onBack}>
       <p className={["mx-auto mt-4 max-w-2xl text-[17px] leading-7", styles.muted].join(" ")}>
-        Open the Roblox hub and enter the active private shift. Role tools unlock after your linked Roblox account is confirmed inside the shift server.
+        Sign in with a complete NET account, link Roblox and Discord, then open the Roblox hub. Role tools unlock after your linked Roblox account is confirmed inside the shift server.
       </p>
       <ShiftSummaryCard shift={currentShift} theme={theme} />
       <LiveStatePanel theme={theme} liveState={liveState} activeServer={activeServer} />
