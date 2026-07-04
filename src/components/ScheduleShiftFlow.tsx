@@ -826,12 +826,44 @@ type AnnouncementSlotsPayload = {
   tpd?: AnnouncementSlotClaim[];
 };
 
+type SupportType = "Supervisor" | "Transit Police";
+
 function getAttendanceCallout(voting: AnnouncementImagePreviewProps["voting"]) {
   if (typeof voting?.minAttendance === "number" && voting.minAttendance > 0) {
     return `Minimum attendance: ${voting.minAttendance} before shift time.`;
   }
 
   return "Attendance responses open until the shift time.";
+}
+
+function getSupportEmoji(supportType: SupportType) {
+  return supportType === "Supervisor" ? "🦺" : "👮";
+}
+
+function SupportClaimAvatar({
+  name,
+  avatarUrl,
+  supportType,
+}: {
+  name: string;
+  avatarUrl?: string | null;
+  supportType: SupportType;
+}) {
+  const initials = name.trim().slice(0, 1).toUpperCase() || "S";
+
+  return (
+    <span className="relative flex h-12 w-12 shrink-0 items-center justify-center">
+      <span className="announcement-avatar-shadow flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border border-white/16 bg-action/18 text-sm font-semibold text-white">
+        {avatarUrl ? <img src={avatarUrl} alt="" className="h-full w-full object-cover" /> : initials}
+      </span>
+      <span
+        className="announcement-no-text-shadow absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border border-white/28 bg-black/78 text-[15px] leading-none shadow-[0_5px_12px_rgba(0,0,0,0.36)]"
+        aria-label={supportType}
+      >
+        {getSupportEmoji(supportType)}
+      </span>
+    </span>
+  );
 }
 
 function CompactSlotNeeds({ selectedRoutes }: { selectedRoutes: string[] }) {
@@ -856,8 +888,8 @@ function CompactSlotNeeds({ selectedRoutes }: { selectedRoutes: string[] }) {
 
 function getClaimedSupportSlots(slots?: AnnouncementSlotsPayload) {
   const typedSlots = [
-    ...((slots?.supervisor ?? []).map((slot) => ({ ...slot, supportType: "Supervisor" as const }))),
-    ...((slots?.tpd ?? []).map((slot) => ({ ...slot, supportType: "Transit Police" as const }))),
+    ...((slots?.supervisor ?? []).map((slot) => ({ ...slot, supportType: "Supervisor" as SupportType }))),
+    ...((slots?.tpd ?? []).map((slot) => ({ ...slot, supportType: "Transit Police" as SupportType }))),
   ];
 
   return typedSlots
@@ -877,15 +909,27 @@ function ClaimedSupportCard({ slots }: { slots?: AnnouncementSlotsPayload }) {
       <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Route support</p>
       {claimedSlots.length > 0 ? (
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          {claimedSlots.map((slot) => (
-            <div key={`${slot.supportType}-${slot.route}-${slot.discordUserId}`} className="rounded-lg border border-white/10 bg-white/8 p-3">
-              <HostIdentity name={slot.name?.trim() || "Discord user"} avatarUrl={slot.avatarUrl ?? null} size="sm" />
-              <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold text-white/76">
-                <RoutePillLabel route={slot.route || "Route"} size="xs" />
-                <span className="rounded-full border border-white/12 px-2.5 py-1">{slot.supportType}</span>
+          {claimedSlots.map((slot) => {
+            const displayName = slot.name?.trim() || "Discord user";
+
+            return (
+              <div
+                key={`${slot.supportType}-${slot.route}-${slot.discordUserId}`}
+                className="rounded-lg border border-white/12 bg-white/[0.07] p-3"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <SupportClaimAvatar name={displayName} avatarUrl={slot.avatarUrl ?? null} supportType={slot.supportType} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="min-w-0 truncate text-lg font-semibold text-white">{displayName}</span>
+                      <RoutePillLabel route={slot.route || "Route"} size="xs" className="ml-auto shrink-0" />
+                    </div>
+                    <p className="mt-0.5 text-xs font-semibold uppercase tracking-normal text-white/48">{slot.supportType}</p>
+                  </div>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       ) : (
         <p className="mt-3 text-sm leading-6 text-white/60">No route support claims yet.</p>
