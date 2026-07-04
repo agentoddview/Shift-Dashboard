@@ -6,7 +6,7 @@ type Theme = "dark" | "light";
 
 function RoutePillLabel({ route }: { route: string }) {
   return (
-    <span className="inline-flex items-center rounded-full bg-[#FFC72C] px-3 py-1 text-sm font-semibold text-black shadow-[0_6px_14px_rgba(0,0,0,0.24)] ring-1 ring-black/10">
+    <span className="announcement-no-text-shadow inline-flex items-center rounded-full bg-[#FFC72C] px-3 py-1 text-sm font-semibold text-black shadow-[0_6px_14px_rgba(0,0,0,0.24)] ring-1 ring-black/10">
       {route}
     </span>
   );

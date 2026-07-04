@@ -44,7 +44,7 @@ const inputClassName =
 
 const mbtaLogoSrc = "/assets/mbta-t-logo.svg";
 const routePillBaseClassName =
-  "inline-flex items-center rounded-full bg-[#FFC72C] font-semibold text-black shadow-[0_6px_14px_rgba(0,0,0,0.24)] ring-1 ring-black/10";
+  "announcement-no-text-shadow inline-flex items-center rounded-full bg-[#FFC72C] font-semibold text-black shadow-[0_6px_14px_rgba(0,0,0,0.24)] ring-1 ring-black/10";
 
 function routePillClassName(size: "xs" | "sm" | "md" = "sm", extraClassName = "") {
   const sizeClassName =
@@ -945,7 +945,7 @@ export function AnnouncementImageCard({
             </div>
           </div>
           {!isFollowup ? (
-            <div className="announcement-glass-shadow w-fit rounded-full border border-action/40 bg-black/32 px-4 py-2 text-sm font-semibold text-action-dark backdrop-blur-md">
+            <div className="announcement-glass-shadow announcement-no-text-shadow w-fit rounded-full border border-action/40 bg-black/32 px-4 py-2 text-sm font-semibold text-action-dark backdrop-blur-md">
               Upcoming
             </div>
           ) : null}
