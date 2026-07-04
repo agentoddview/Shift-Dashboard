@@ -3,6 +3,7 @@ import { scheduleGames, type ScheduleGame } from "../data/schedule";
 import { AnnouncementImageCard } from "./ScheduleShiftFlow";
 
 type AnnouncementRenderPayload = {
+  mode?: "announcement" | "followup";
   gameId?: string;
   gameName?: string;
   routes?: string[];
@@ -15,6 +16,22 @@ type AnnouncementRenderPayload = {
   voting?: {
     enabled?: boolean;
     minAttendance?: number | null;
+  };
+  slots?: {
+    supervisor?: Array<{
+      route?: string;
+      discordUserId?: string;
+      name?: string;
+      avatarUrl?: string | null;
+      claimedAt?: string | null;
+    }>;
+    tpd?: Array<{
+      route?: string;
+      discordUserId?: string;
+      name?: string;
+      avatarUrl?: string | null;
+      claimedAt?: string | null;
+    }>;
   };
 };
 
@@ -99,6 +116,7 @@ export function AnnouncementRenderPage() {
     <main className="min-h-screen bg-[#070b14] p-0 text-white">
       <div style={{ width: `${renderWidth}px`, maxWidth: "none" }}>
         <AnnouncementImageCard
+          mode={payload.mode === "followup" ? "followup" : "announcement"}
           selectedGame={selectedGame}
           selectedRoutes={payload.routes ?? []}
           date={payload.date ?? ""}
@@ -108,6 +126,7 @@ export function AnnouncementRenderPage() {
           hostName={payload.hostName?.trim() || "Shift Supervisor"}
           hostAvatarUrl={payload.hostAvatarUrl ?? null}
           voting={payload.voting}
+          slots={payload.slots}
         />
       </div>
     </main>

@@ -712,14 +712,7 @@ function DiscordEmbedPreview({
   const timeSummary = getTimeSummary(date, time, timezone);
   const notesText = notes.trim() || "No additional notes provided.";
   const showMbtaLogo = isMbtaGame(selectedGame);
-  const supervisorSlotLines =
-    selectedRoutes.length > 0
-      ? selectedRoutes.map((route) => `${route} SV: Open`)
-      : ["No supervisor slots until routes are selected."];
-  const tpdSlotLines =
-    selectedRoutes.length > 0
-      ? selectedRoutes.map((route) => `TPD ${route}: Open`)
-      : ["No Transit Police slots until routes are selected."];
+  const slotCount = getSlotCount(selectedRoutes);
 
   return (
     <div className="rounded-lg border border-white/10 bg-[#313338] p-4 text-white">
@@ -736,9 +729,7 @@ function DiscordEmbedPreview({
             <span className="text-xs text-white/42">Today at {getGeneratedTimestamp()}</span>
           </div>
 
-          <p className="mt-2 text-sm leading-6 text-white/78">
-            React with the NET emoji to get notified when the shift starts. Use the slot reactions below to claim route support positions.
-          </p>
+          <p className="mt-2 text-sm leading-6 text-white/78">React below to be notified or claim route support.</p>
 
           <div className="mt-3 overflow-hidden rounded-lg border border-white/10 bg-[#2b2d31]">
             <div className="border-l-4 border-action p-4">
@@ -774,30 +765,14 @@ function DiscordEmbedPreview({
                 <p className="mt-1 text-sm leading-6 text-white/78">{notesText}</p>
               </div>
 
-              <div className="mt-5 grid gap-3 lg:grid-cols-2">
-                <div className="rounded-lg border border-white/8 bg-black/18 p-3">
-                  <p className="text-xs font-semibold uppercase tracking-normal text-white/46">Supervisor Slots</p>
-                  <div className="mt-2 space-y-1.5 text-sm leading-5 text-white/78">
-                    {supervisorSlotLines.map((line) => (
-                      <p key={line}>{line}</p>
-                    ))}
-                  </div>
+              <div className="mt-5 rounded-lg border border-white/8 bg-black/18 p-3">
+                <p className="text-xs font-semibold uppercase tracking-normal text-white/46">Slots needed</p>
+                <div className="mt-2 flex flex-wrap gap-2 text-sm font-semibold text-white/82">
+                  <span className="rounded-full border border-white/10 bg-white/8 px-3 py-1">
+                    🦺 {slotCount} supervisor{slotCount === 1 ? "" : "s"}
+                  </span>
+                  <span className="rounded-full border border-white/10 bg-white/8 px-3 py-1">👮 {slotCount} transit police</span>
                 </div>
-                <div className="rounded-lg border border-white/8 bg-black/18 p-3">
-                  <p className="text-xs font-semibold uppercase tracking-normal text-white/46">Transit Police Slots</p>
-                  <div className="mt-2 space-y-1.5 text-sm leading-5 text-white/78">
-                    {tpdSlotLines.map((line) => (
-                      <p key={line}>{line}</p>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-4 rounded-lg border border-action/20 bg-action/10 p-3 text-xs leading-5 text-white/72">
-                <p className="font-semibold text-white">Reaction legend</p>
-                <p className="mt-1">NET emoji = notify me at shift start</p>
-                <p>Supervisor emoji = supervisor slot</p>
-                <p>TPD emoji = Transit Police slot</p>
               </div>
             </div>
           </div>
@@ -808,6 +783,7 @@ function DiscordEmbedPreview({
 }
 
 export type AnnouncementImagePreviewProps = {
+  mode?: "announcement" | "followup";
   selectedGame: ScheduleGame;
   selectedRoutes: string[];
   date: string;
@@ -820,6 +796,20 @@ export type AnnouncementImagePreviewProps = {
     enabled?: boolean;
     minAttendance?: number | null;
   };
+  slots?: AnnouncementSlotsPayload;
+};
+
+type AnnouncementSlotClaim = {
+  route?: string;
+  discordUserId?: string;
+  name?: string;
+  avatarUrl?: string | null;
+  claimedAt?: string | null;
+};
+
+type AnnouncementSlotsPayload = {
+  supervisor?: AnnouncementSlotClaim[];
+  tpd?: AnnouncementSlotClaim[];
 };
 
 function getAttendanceCallout(voting: AnnouncementImagePreviewProps["voting"]) {
@@ -830,7 +820,68 @@ function getAttendanceCallout(voting: AnnouncementImagePreviewProps["voting"]) {
   return "Attendance responses open until the shift time.";
 }
 
+function CompactSlotNeeds({ selectedRoutes }: { selectedRoutes: string[] }) {
+  const slotCount = getSlotCount(selectedRoutes);
+  const supervisorLabel = `${slotCount} supervisor${slotCount === 1 ? "" : "s"}`;
+  const policeLabel = `${slotCount} transit police`;
+
+  return (
+    <div className="mt-5 border-t border-white/12 pt-4">
+      <p className="text-xs font-semibold uppercase tracking-normal text-white/62">Slots needed</p>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <div className="rounded-lg border border-white/10 bg-white/8 px-3 py-2">
+          <p className="truncate text-sm font-semibold text-white">🦺 {supervisorLabel}</p>
+        </div>
+        <div className="rounded-lg border border-white/10 bg-white/8 px-3 py-2">
+          <p className="truncate text-sm font-semibold text-white">👮 {policeLabel}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function getClaimedSupportSlots(slots?: AnnouncementSlotsPayload) {
+  const typedSlots = [
+    ...((slots?.supervisor ?? []).map((slot) => ({ ...slot, supportType: "Supervisor" as const }))),
+    ...((slots?.tpd ?? []).map((slot) => ({ ...slot, supportType: "Transit Police" as const }))),
+  ];
+
+  return typedSlots
+    .filter((slot) => Boolean(slot.discordUserId))
+    .sort((a, b) => {
+      const aTime = a.claimedAt ? Date.parse(a.claimedAt) : Number.MAX_SAFE_INTEGER;
+      const bTime = b.claimedAt ? Date.parse(b.claimedAt) : Number.MAX_SAFE_INTEGER;
+      return aTime - bTime;
+    });
+}
+
+function ClaimedSupportCard({ slots }: { slots?: AnnouncementSlotsPayload }) {
+  const claimedSlots = getClaimedSupportSlots(slots);
+
+  return (
+    <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/44 p-5 backdrop-blur-md">
+      <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Route support</p>
+      {claimedSlots.length > 0 ? (
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {claimedSlots.map((slot) => (
+            <div key={`${slot.supportType}-${slot.route}-${slot.discordUserId}`} className="rounded-lg border border-white/10 bg-white/8 p-3">
+              <HostIdentity name={slot.name?.trim() || "Discord user"} avatarUrl={slot.avatarUrl ?? null} size="sm" />
+              <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold text-white/76">
+                <span className="rounded-full bg-action px-2.5 py-1 text-white">{slot.route || "Route"}</span>
+                <span className="rounded-full border border-white/12 px-2.5 py-1">{slot.supportType}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="mt-3 text-sm leading-6 text-white/60">No route support claims yet.</p>
+      )}
+    </div>
+  );
+}
+
 export function AnnouncementImageCard({
+  mode = "announcement",
   selectedGame,
   selectedRoutes,
   date,
@@ -840,11 +891,13 @@ export function AnnouncementImageCard({
   hostName,
   hostAvatarUrl,
   voting,
+  slots,
 }: AnnouncementImagePreviewProps) {
   const timeSummary = getTimeSummary(date, time, timezone);
   const notesText = notes.trim() || "No additional notes provided.";
   const showMbtaLogo = isMbtaGame(selectedGame);
   const attendanceCallout = getAttendanceCallout(voting);
+  const isFollowup = mode === "followup";
 
   return (
     <div
@@ -855,11 +908,11 @@ export function AnnouncementImageCard({
       <img
         src={selectedGame.imageSrc}
         alt=""
-        className="absolute inset-0 h-full w-full object-cover opacity-50 blur-[1px]"
+        className="absolute inset-0 h-full w-full scale-[1.01] object-cover opacity-62 blur-[0.5px]"
       />
-      <div className="absolute inset-0 bg-gradient-to-br from-black/92 via-black/58 to-black/36" />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/22" />
-      <div className="relative min-h-[30rem] p-5 sm:p-6 lg:p-8">
+      <div className="absolute inset-0 bg-gradient-to-br from-black/88 via-black/50 to-black/28" />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/72 via-transparent to-black/24" />
+      <div className={["relative p-5 sm:p-6 lg:p-8", isFollowup ? "min-h-[28rem]" : "min-h-[30rem]"].join(" ")}>
         <div className="flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
           <div className="flex min-w-0 items-start gap-4">
             {showMbtaLogo ? <MbtaLogoBadge /> : null}
@@ -867,44 +920,59 @@ export function AnnouncementImageCard({
               <p className="announcement-copy-shadow text-xs font-semibold uppercase tracking-normal text-action-dark">
                 New England Transit
               </p>
-              <h3 className="announcement-title-shadow mt-2 max-w-xl text-4xl font-semibold tracking-normal text-white">
-                Shift Announcement
+              <h3
+                className={[
+                  "announcement-title-shadow mt-2 max-w-xl font-semibold tracking-normal text-white",
+                  isFollowup ? "text-5xl leading-none sm:text-6xl" : "text-4xl",
+                ].join(" ")}
+              >
+                {isFollowup ? "Shift Happening" : "Shift Announcement"}
               </h3>
-              <p className="announcement-copy-shadow mt-3 max-w-xl text-[17px] leading-7 text-white/88">
-                Private server operations are opening for attendance.
+            </div>
+          </div>
+          {!isFollowup ? (
+            <div className="announcement-glass-shadow w-fit rounded-full border border-action/40 bg-black/32 px-4 py-2 text-sm font-semibold text-action-dark backdrop-blur-md">
+              Upcoming
+            </div>
+          ) : null}
+        </div>
+
+        {!isFollowup ? (
+          <div className="mt-8 grid gap-3 md:grid-cols-3">
+            <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/38 p-4 backdrop-blur-md">
+              <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Location</p>
+              <p className="mt-2 text-lg font-semibold text-white">{selectedGame.name}</p>
+            </div>
+            <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/38 p-4 backdrop-blur-md">
+              <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Date</p>
+              <div className="mt-2">
+                <DateDisplay value={date} large />
+              </div>
+            </div>
+            <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/38 p-4 backdrop-blur-md">
+              <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Time</p>
+              <p className="mt-2 text-lg font-semibold text-white">
+                {timeSummary ? timeSummary.timeLabel : "Time not selected"}
+              </p>
+              <p className="mt-1 text-sm text-white/76">
+                {timeSummary ? `${timeSummary.timezoneLabel} · ${timeSummary.relativeLabel}` : getTimezoneLabel(timezone)}
               </p>
             </div>
           </div>
-          <div className="announcement-glass-shadow w-fit rounded-full border border-action/40 bg-black/32 px-4 py-2 text-sm font-semibold text-action-dark backdrop-blur-md">
-            Upcoming
-          </div>
-        </div>
+        ) : null}
 
-        <div className="mt-8 grid gap-3 md:grid-cols-3">
-          <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/38 p-4 backdrop-blur-md">
-            <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Location</p>
-            <p className="mt-2 text-lg font-semibold text-white">{selectedGame.name}</p>
-          </div>
-          <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/38 p-4 backdrop-blur-md">
-            <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Date</p>
-            <div className="mt-2">
-              <DateDisplay value={date} large />
-            </div>
-          </div>
-          <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/38 p-4 backdrop-blur-md">
-            <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Time</p>
-            <p className="mt-2 text-lg font-semibold text-white">
-              {timeSummary ? timeSummary.timeLabel : "Time not selected"}
-            </p>
-            <p className="mt-1 text-sm text-white/76">
-              {timeSummary ? `${timeSummary.timezoneLabel} · ${timeSummary.relativeLabel}` : getTimezoneLabel(timezone)}
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-6 grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
+        <div className={["grid gap-4 lg:grid-cols-[1.1fr_0.9fr]", isFollowup ? "mt-8" : "mt-6"].join(" ")}>
           <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/44 p-5 backdrop-blur-md">
-            <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Routes</p>
+            {isFollowup ? (
+              <>
+                <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Location</p>
+                <p className="mt-2 text-xl font-semibold text-white">{selectedGame.name}</p>
+                <div className="mt-5 border-t border-white/12 pt-4">
+                  <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Routes</p>
+                </div>
+              </>
+            ) : null}
+            {!isFollowup ? <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Routes</p> : null}
             <div className="mt-3 flex flex-wrap gap-2">
               {selectedRoutes.length > 0 ? (
                 selectedRoutes.map((route) => (
@@ -916,6 +984,7 @@ export function AnnouncementImageCard({
                 <span className="text-sm text-white/54">No routes selected.</span>
               )}
             </div>
+            {!isFollowup ? <CompactSlotNeeds selectedRoutes={selectedRoutes} /> : null}
           </div>
 
           <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/44 p-5 backdrop-blur-md">
@@ -928,10 +997,16 @@ export function AnnouncementImageCard({
           </div>
         </div>
 
-        <div className="announcement-glass-shadow mt-6 flex flex-col gap-3 rounded-lg border border-action/34 bg-black/36 p-4 backdrop-blur-md md:flex-row md:items-center md:justify-between">
-          <p className="text-[17px] font-semibold text-white">React with the NET emoji to be notified.</p>
-          <p className="text-sm text-white/78">{attendanceCallout}</p>
-        </div>
+        {isFollowup ? (
+          <div className="mt-4">
+            <ClaimedSupportCard slots={slots} />
+          </div>
+        ) : (
+          <div className="announcement-glass-shadow mt-6 flex flex-col gap-3 rounded-lg border border-action/34 bg-black/36 p-4 backdrop-blur-md md:flex-row md:items-center md:justify-between">
+            <p className="text-[17px] font-semibold text-white">React with the NET emoji to be notified.</p>
+            <p className="text-sm text-white/78">{attendanceCallout}</p>
+          </div>
+        )}
       </div>
     </div>
   );
