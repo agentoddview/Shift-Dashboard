@@ -43,6 +43,27 @@ const inputClassName =
   "min-h-11 w-full rounded-lg border border-white/10 bg-white/[0.04] px-4 text-[17px] text-white outline-none transition duration-200 placeholder:text-white/34 hover:border-white/18 focus:border-action focus:ring-2 focus:ring-action/25";
 
 const mbtaLogoSrc = "/assets/mbta-t-logo.svg";
+const routePillBaseClassName =
+  "inline-flex items-center rounded-full bg-[#FFC72C] font-semibold text-black shadow-[0_6px_14px_rgba(0,0,0,0.24)] ring-1 ring-black/10";
+
+function routePillClassName(size: "xs" | "sm" | "md" = "sm", extraClassName = "") {
+  const sizeClassName =
+    size === "xs" ? "px-2.5 py-1 text-xs" : size === "md" ? "px-4 py-1.5 text-sm" : "px-3 py-1 text-sm";
+
+  return [routePillBaseClassName, sizeClassName, extraClassName].filter(Boolean).join(" ");
+}
+
+function RoutePillLabel({
+  route,
+  size = "sm",
+  className = "",
+}: {
+  route: string;
+  size?: "xs" | "sm" | "md";
+  className?: string;
+}) {
+  return <span className={routePillClassName(size, className)}>{route}</span>;
+}
 
 function isMbtaGame(game: Game) {
   return game.id.startsWith("mbta-");
@@ -324,17 +345,12 @@ function GameSelectionStep({
                   <span className="mt-2 block max-w-72 text-sm leading-6 text-white/76">{game.description}</span>
                   <span className="mt-4 flex flex-wrap gap-2">
                     {game.routes.map((route) => (
-                      <span
+                      <RoutePillLabel
                         key={route}
-                        className={[
-                          "rounded-full border px-3 py-1 text-xs font-semibold backdrop-blur-md",
-                          selected
-                            ? "border-action/70 bg-action/24 text-white"
-                            : "border-white/14 bg-black/34 text-white/80",
-                        ].join(" ")}
-                      >
-                        {route}
-                      </span>
+                        route={route}
+                        size="xs"
+                        className={selected ? "ring-2 ring-white/70" : "opacity-92"}
+                      />
                     ))}
                   </span>
                 </span>
@@ -363,8 +379,8 @@ function RouteChip({
       className={[
         "schedule-select-motion inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold outline-none transition duration-200 active:scale-95 focus-visible:ring-2 focus-visible:ring-action-focus",
         selected
-          ? "border-action bg-action text-white"
-          : "border-white/12 bg-white/[0.04] text-white/74 hover:border-white/24 hover:bg-white/[0.075]",
+          ? "border-[#FFC72C] bg-[#FFC72C] text-black shadow-[0_8px_18px_rgba(0,0,0,0.28)] ring-2 ring-white/70"
+          : "border-[#FFC72C]/72 bg-[#FFC72C] text-black shadow-[0_6px_14px_rgba(0,0,0,0.22)] hover:border-[#FFC72C] hover:brightness-105",
       ].join(" ")}
       aria-pressed={selected}
     >
@@ -643,9 +659,7 @@ function SlotSummary({ selectedRoutes }: { selectedRoutes: string[] }) {
           <div className="mt-3 flex flex-wrap gap-2">
             {selectedRoutes.length > 0 ? (
               selectedRoutes.map((route) => (
-                <span key={`${slot.label}-${route}`} className="rounded-full border border-white/12 bg-white/[0.06] px-2.5 py-1 text-xs font-semibold text-white/82">
-                  {route}
-                </span>
+                <RoutePillLabel key={`${slot.label}-${route}`} route={route} size="xs" />
               ))
             ) : (
               <span className="text-xs text-white/42">No routes selected.</span>
@@ -867,7 +881,7 @@ function ClaimedSupportCard({ slots }: { slots?: AnnouncementSlotsPayload }) {
             <div key={`${slot.supportType}-${slot.route}-${slot.discordUserId}`} className="rounded-lg border border-white/10 bg-white/8 p-3">
               <HostIdentity name={slot.name?.trim() || "Discord user"} avatarUrl={slot.avatarUrl ?? null} size="sm" />
               <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold text-white/76">
-                <span className="rounded-full bg-action px-2.5 py-1 text-white">{slot.route || "Route"}</span>
+                <RoutePillLabel route={slot.route || "Route"} size="xs" />
                 <span className="rounded-full border border-white/12 px-2.5 py-1">{slot.supportType}</span>
               </div>
             </div>
@@ -976,9 +990,7 @@ export function AnnouncementImageCard({
             <div className="mt-3 flex flex-wrap gap-2">
               {selectedRoutes.length > 0 ? (
                 selectedRoutes.map((route) => (
-                  <span key={route} className="rounded-full bg-action px-3 py-1 text-sm font-semibold text-white">
-                    {route}
-                  </span>
+                  <RoutePillLabel key={route} route={route} size="sm" />
                 ))
               ) : (
                 <span className="text-sm text-white/54">No routes selected.</span>
@@ -1155,9 +1167,7 @@ function ShiftPreviewStep({
         <PreviewItem label="Routes">
           <div className="flex flex-wrap gap-2">
             {selectedRoutes.map((route) => (
-              <span key={route} className="rounded-full bg-action px-3 py-1 text-sm text-white">
-                {route}
-              </span>
+              <RoutePillLabel key={route} route={route} size="sm" />
             ))}
           </div>
         </PreviewItem>
