@@ -3,6 +3,7 @@ export type ScheduleGame = {
   name: string;
   description: string;
   imageSrc: string;
+  announcementImageSrc?: string;
   imagePosition: string;
   routes: string[];
 };
@@ -13,15 +14,19 @@ type ShiftConfigGame = {
   routes: string[];
 };
 
-const gamePresentation: Record<string, Pick<ScheduleGame, "description" | "imageSrc" | "imagePosition">> = {
+type GamePresentation = Pick<ScheduleGame, "description" | "imageSrc" | "announcementImageSrc" | "imagePosition">;
+
+const gamePresentation: Record<string, GamePresentation> = {
   "mbta-lower-mystic": {
     description: "Lower Mystic service pattern with core MBTA route coverage.",
     imageSrc: "/assets/game-lower-mystic.png",
+    announcementImageSrc: "/assets/announcement-lower-mystic.png",
     imagePosition: "center",
   },
   "mbta-downtown": {
     description: "Compact downtown operations with short-turn coverage.",
     imageSrc: "/assets/game-downtown.png",
+    announcementImageSrc: "/assets/announcement-downtown.png",
     imagePosition: "center",
   },
   "wrta-main-south": {
@@ -69,6 +74,7 @@ export function createScheduleGamesFromConfig(games: ShiftConfigGame[] | null | 
         name: game.name,
         description: presentation.description,
         imageSrc: presentation.imageSrc,
+        announcementImageSrc: presentation.announcementImageSrc,
         imagePosition: presentation.imagePosition,
         routes: game.routes,
       };

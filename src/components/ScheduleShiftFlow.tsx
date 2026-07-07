@@ -951,6 +951,7 @@ export function AnnouncementImageCard({
   const timeSummary = getTimeSummary(date, time, timezone);
   const notesText = notes.trim() || "No additional notes provided.";
   const showMbtaLogo = isMbtaGame(selectedGame);
+  const backgroundImageSrc = selectedGame.announcementImageSrc ?? selectedGame.imageSrc;
   const attendanceCallout = getAttendanceCallout(voting);
   const isFollowup = mode === "followup";
 
@@ -961,7 +962,7 @@ export function AnnouncementImageCard({
       className="relative overflow-hidden rounded-lg border border-white/10 bg-black"
     >
       <img
-        src={selectedGame.imageSrc}
+        src={backgroundImageSrc}
         alt=""
         className="absolute inset-0 h-full w-full scale-[1.01] object-cover opacity-62 blur-[0.5px]"
       />

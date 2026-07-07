@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { scheduleGames, type ScheduleGame } from "../data/schedule";
 import { AnnouncementImageCard } from "./ScheduleShiftFlow";
 
@@ -43,8 +43,8 @@ function decodeBase64UrlJson(value: string) {
   return JSON.parse(json) as AnnouncementRenderPayload;
 }
 
-function getPayloadFromHash() {
-  const [, query = ""] = window.location.hash.split("?");
+function getPayloadFromHash(hash: string) {
+  const [, query = ""] = hash.split("?");
   const params = new URLSearchParams(query);
   const encodedData = params.get("data");
 
@@ -55,8 +55,8 @@ function getPayloadFromHash() {
   return decodeBase64UrlJson(encodedData);
 }
 
-function getWidthFromHash() {
-  const [, query = ""] = window.location.hash.split("?");
+function getWidthFromHash(hash: string) {
+  const [, query = ""] = hash.split("?");
   const params = new URLSearchParams(query);
   const width = Number(params.get("width"));
 
@@ -86,17 +86,31 @@ function getRenderGame(payload: AnnouncementRenderPayload): ScheduleGame {
   };
 }
 
+function useCurrentHash() {
+  const [hash, setHash] = useState(() => window.location.hash);
+
+  useEffect(() => {
+    const updateHash = () => setHash(window.location.hash);
+
+    window.addEventListener("hashchange", updateHash);
+    return () => window.removeEventListener("hashchange", updateHash);
+  }, []);
+
+  return hash;
+}
+
 export function AnnouncementRenderPage() {
+  const currentHash = useCurrentHash();
   const payloadResult = useMemo(() => {
     try {
-      return { payload: getPayloadFromHash(), error: null };
+      return { payload: getPayloadFromHash(currentHash), error: null };
     } catch (error) {
       return {
         payload: null,
         error: error instanceof Error ? error.message : "Announcement render data could not be decoded.",
       };
     }
-  }, []);
+  }, [currentHash]);
 
   if (payloadResult.error || !payloadResult.payload) {
     return (
@@ -110,7 +124,7 @@ export function AnnouncementRenderPage() {
 
   const payload = payloadResult.payload;
   const selectedGame = getRenderGame(payload);
-  const renderWidth = getWidthFromHash();
+  const renderWidth = getWidthFromHash(currentHash);
 
   return (
     <main className="min-h-screen bg-[#070b14] p-0 text-white">
