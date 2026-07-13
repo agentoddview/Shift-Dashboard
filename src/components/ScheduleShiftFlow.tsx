@@ -625,6 +625,15 @@ function MbtaLogoBadge({ compact = false }: { compact?: boolean }) {
   );
 }
 
+function AnnouncementLocationName({ game, className }: { game: Game; className: string }) {
+  return (
+    <p className={["flex min-w-0 items-center gap-2", className].join(" ")}>
+      {isMbtaGame(game) ? <img src={mbtaLogoSrc} alt="" className="h-5 w-5 shrink-0" aria-hidden="true" /> : null}
+      <span>{game.name}</span>
+    </p>
+  );
+}
+
 function DateDisplay({ value, large = false }: { value: string; large?: boolean }) {
   const dateParts = getDateDisplayParts(value);
 
@@ -950,7 +959,6 @@ export function AnnouncementImageCard({
 }: AnnouncementImagePreviewProps) {
   const timeSummary = getTimeSummary(date, time, timezone);
   const notesText = notes.trim() || "No additional notes provided.";
-  const showMbtaLogo = isMbtaGame(selectedGame);
   const backgroundImageSrc = selectedGame.announcementImageSrc ?? selectedGame.imageSrc;
   const attendanceCallout = getAttendanceCallout(voting);
   const isFollowup = mode === "followup";
@@ -970,21 +978,18 @@ export function AnnouncementImageCard({
       <div className="absolute inset-0 bg-gradient-to-t from-black/72 via-transparent to-black/24" />
       <div className={["relative p-5 sm:p-6 lg:p-8", isFollowup ? "min-h-[28rem]" : "min-h-[30rem]"].join(" ")}>
         <div className="flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
-          <div className="flex min-w-0 items-start gap-4">
-            {showMbtaLogo ? <MbtaLogoBadge /> : null}
-            <div className="min-w-0">
-              <p className="announcement-copy-shadow text-xs font-semibold uppercase tracking-normal text-action-dark">
-                New England Transit
-              </p>
-              <h3
-                className={[
-                  "announcement-title-shadow mt-2 max-w-xl font-semibold tracking-normal text-white",
-                  isFollowup ? "text-5xl leading-none sm:text-6xl" : "text-4xl",
-                ].join(" ")}
-              >
-                {isFollowup ? "Shift Happening" : "Shift Announcement"}
-              </h3>
-            </div>
+          <div className="min-w-0">
+            <p className="announcement-copy-shadow text-xs font-semibold uppercase tracking-normal text-action-dark">
+              New England Transit
+            </p>
+            <h3
+              className={[
+                "announcement-title-shadow mt-2 max-w-xl font-semibold tracking-normal text-white",
+                isFollowup ? "text-5xl leading-none sm:text-6xl" : "text-4xl",
+              ].join(" ")}
+            >
+              {isFollowup ? "Shift Happening" : "Shift Announcement"}
+            </h3>
           </div>
           {!isFollowup ? (
             <div className="announcement-glass-shadow announcement-no-text-shadow w-fit rounded-full border border-action/40 bg-black/32 px-4 py-2 text-sm font-semibold text-action-dark backdrop-blur-md">
@@ -997,7 +1002,7 @@ export function AnnouncementImageCard({
           <div className="mt-8 grid gap-3 md:grid-cols-3">
             <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/38 p-4 backdrop-blur-md">
               <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Location</p>
-              <p className="mt-2 text-lg font-semibold text-white">{selectedGame.name}</p>
+              <AnnouncementLocationName game={selectedGame} className="mt-2 text-lg font-semibold text-white" />
             </div>
             <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/38 p-4 backdrop-blur-md">
               <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Date</p>
@@ -1022,7 +1027,7 @@ export function AnnouncementImageCard({
             {isFollowup ? (
               <>
                 <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Location</p>
-                <p className="mt-2 text-xl font-semibold text-white">{selectedGame.name}</p>
+                <AnnouncementLocationName game={selectedGame} className="mt-2 text-xl font-semibold text-white" />
                 <div className="mt-5 border-t border-white/12 pt-4">
                   <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Routes</p>
                 </div>
