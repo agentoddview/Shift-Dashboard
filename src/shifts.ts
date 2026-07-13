@@ -59,6 +59,7 @@ export type CurrentShift = {
   discord?: {
     announcement?: ShiftDiscordMessage | null;
     followup?: ShiftDiscordMessage | null;
+    closing?: ShiftDiscordMessage | null;
     rsvpCount?: number;
   } | null;
   server?: ShiftServerState | null;
@@ -81,7 +82,7 @@ export type ShiftServerState = {
 
 export type ShiftDiscordMessage = {
   id?: number | string;
-  type?: "announcement" | "followup" | string;
+  type?: "announcement" | "followup" | "closing" | string;
   guildId?: string | null;
   channelId?: string | null;
   messageId?: string | null;

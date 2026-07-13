@@ -806,7 +806,7 @@ function DiscordEmbedPreview({
 }
 
 export type AnnouncementImagePreviewProps = {
-  mode?: "announcement" | "followup";
+  mode?: "announcement" | "followup" | "closing";
   selectedGame: ScheduleGame;
   selectedRoutes: string[];
   date: string;
@@ -834,6 +834,36 @@ type AnnouncementSlotsPayload = {
   supervisor?: AnnouncementSlotClaim[];
   tpd?: AnnouncementSlotClaim[];
 };
+
+function ShiftClosingImageCard({ selectedGame }: { selectedGame: ScheduleGame }) {
+  const backgroundImageSrc = selectedGame.announcementImageSrc ?? selectedGame.imageSrc;
+
+  return (
+    <div
+      id="announcement-image-card"
+      data-announcement-render-target="true"
+      className="relative overflow-hidden rounded-lg border border-white/10 bg-black"
+    >
+      <img
+        src={backgroundImageSrc}
+        alt=""
+        className="absolute inset-0 h-full w-full scale-[1.01] object-cover opacity-70 blur-[0.5px]"
+      />
+      <div className="absolute inset-0 bg-black/46" />
+      <div className="absolute inset-0 bg-gradient-to-r from-black/88 via-black/58 to-black/26" />
+      <div className="relative flex aspect-[5/2] items-center p-8 sm:p-10 lg:p-12">
+        <div className="max-w-2xl">
+          <h3 className="announcement-title-shadow text-5xl font-semibold leading-none tracking-normal text-white sm:text-6xl">
+            Shift Over
+          </h3>
+          <p className="announcement-copy-shadow mt-4 text-[17px] leading-7 text-white/82 sm:text-xl">
+            Thank you for all who attended
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 type SupportType = "Supervisor" | "Transit Police";
 
@@ -957,6 +987,10 @@ export function AnnouncementImageCard({
   voting,
   slots,
 }: AnnouncementImagePreviewProps) {
+  if (mode === "closing") {
+    return <ShiftClosingImageCard selectedGame={selectedGame} />;
+  }
+
   const timeSummary = getTimeSummary(date, time, timezone);
   const notesText = notes.trim() || "No additional notes provided.";
   const backgroundImageSrc = selectedGame.announcementImageSrc ?? selectedGame.imageSrc;

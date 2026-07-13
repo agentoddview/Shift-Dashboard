@@ -3,7 +3,7 @@ import { scheduleGames, type ScheduleGame } from "../data/schedule";
 import { AnnouncementImageCard } from "./ScheduleShiftFlow";
 
 type AnnouncementRenderPayload = {
-  mode?: "announcement" | "followup";
+  mode?: "announcement" | "followup" | "closing";
   gameId?: string;
   gameName?: string;
   routes?: string[];
@@ -125,12 +125,13 @@ export function AnnouncementRenderPage() {
   const payload = payloadResult.payload;
   const selectedGame = getRenderGame(payload);
   const renderWidth = getWidthFromHash(currentHash);
+  const renderMode = payload.mode === "followup" || payload.mode === "closing" ? payload.mode : "announcement";
 
   return (
     <main className="min-h-screen bg-[#070b14] p-0 text-white">
       <div style={{ width: `${renderWidth}px`, maxWidth: "none" }}>
         <AnnouncementImageCard
-          mode={payload.mode === "followup" ? "followup" : "announcement"}
+          mode={renderMode}
           selectedGame={selectedGame}
           selectedRoutes={payload.routes ?? []}
           date={payload.date ?? ""}

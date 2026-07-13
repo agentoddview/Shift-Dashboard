@@ -64,9 +64,9 @@ const shiftActionCopy: Record<
   end: {
     title: "End active shift?",
     description:
-      "This ends the current shift, closes hub routing, marks the active Roblox server offline, and returns the dashboard to the no-shift state.",
+      "This ends the current shift, closes hub routing, marks the active Roblox server offline, and posts a closing banner in the shift announcement channel.",
     confirmLabel: "End shift",
-    success: "Shift ended.",
+    success: "Shift ended. Discord closing announcement queued automatically.",
     tone: "danger",
   },
 };
