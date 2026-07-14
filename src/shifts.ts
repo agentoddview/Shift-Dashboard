@@ -193,6 +193,57 @@ export type ShiftLiveState = {
   lastUpdatedAt?: string | null;
 };
 
+export type ShiftDispatchAvailability = "no_shift" | "starting" | "online" | "stale";
+
+export type ShiftDispatchServer = ShiftServerState & {
+  robloxJobId?: string | null;
+  serverKey?: string | null;
+  online?: boolean;
+  heartbeatAgeSeconds?: number | null;
+};
+
+export type ShiftDispatchState = {
+  availability: ShiftDispatchAvailability;
+  shift: CurrentShift | null;
+  server: ShiftDispatchServer | null;
+  players: ShiftPlayerPresence[];
+  buses: ShiftBusPresence[];
+  counts: {
+    players: number;
+    buses: number;
+  };
+  staleSeconds?: {
+    server?: number;
+    players?: number;
+    buses?: number;
+  };
+  lastUpdatedAt?: string | null;
+  hubDeepLink?: string | null;
+};
+
+export type ShiftDispatchEvent = {
+  id: number;
+  gameSlug: string;
+  serverId: string | null;
+  robloxUserId: number;
+  playerId: number | null;
+  sessionId: number | null;
+  username: string | null;
+  displayName: string | null;
+  ts: number;
+  type: string | null;
+  category: "joins" | "leaves" | "cash" | "bus" | "route" | "stop" | "team" | "other";
+  value: number | null;
+  payload: Record<string, unknown> | null;
+  message?: string | null;
+  createdAt?: string | null;
+};
+
+export type ShiftDispatchEventsResponse = {
+  nextAfterId: number;
+  events: ShiftDispatchEvent[];
+};
+
 export type ShiftPayload = {
   gameSlug: string;
   routes: string[];
@@ -377,6 +428,31 @@ export async function getShift(id: string) {
 
 export async function getShiftLive(id: string) {
   return fetchShiftJson<ShiftLiveState>(`/shifts/${encodeURIComponent(id)}/live`);
+}
+
+export async function getShiftDispatch() {
+  return fetchShiftJson<ShiftDispatchState>("/shifts/current/dispatch");
+}
+
+export async function getShiftDispatchEvents(
+  id: string,
+  options: { afterId?: number; limit?: number; seedLatest?: boolean } = {},
+) {
+  const params = new URLSearchParams({
+    afterId: String(Math.max(0, options.afterId ?? 0)),
+    limit: String(Math.min(100, Math.max(1, options.limit ?? 50))),
+  });
+  if (options.seedLatest) params.set("seedLatest", "1");
+  return fetchShiftJson<ShiftDispatchEventsResponse>(
+    `/shifts/${encodeURIComponent(id)}/dispatch/events?${params.toString()}`,
+  );
+}
+
+export async function setShiftDispatchBanner(id: string, message: string) {
+  return fetchShiftJson<{ ok: boolean }>(`/shifts/${encodeURIComponent(id)}/dispatch/banner`, {
+    method: "POST",
+    body: { message },
+  });
 }
 
 export async function createShift(payload: ShiftPayload) {

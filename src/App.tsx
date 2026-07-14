@@ -5,6 +5,7 @@ import { AnnouncementRenderPage } from "./components/AnnouncementRenderPage";
 import { AuthDialog, type AuthDialogMode } from "./components/AuthDialog";
 import { ConfirmActionDialog } from "./components/ConfirmActionDialog";
 import { DashboardShell } from "./components/DashboardShell";
+import { DispatcherAccessPage, DispatchWorkspace } from "./components/DispatchWorkspace";
 import { NoShiftPage } from "./components/NoShiftPage";
 import { RoleCard } from "./components/RoleCard";
 import { ScheduleShiftFlow, type ScheduleSubmitMode } from "./components/ScheduleShiftFlow";
@@ -17,6 +18,7 @@ import {
 } from "./components/ShiftRoleStatePages";
 import { roles } from "./data/roles";
 import { createScheduleGamesFromConfig } from "./data/schedule";
+import { useTheme } from "./ThemeContext";
 import {
   cancelShift,
   createShift,
@@ -84,11 +86,11 @@ export default function App() {
 }
 
 function ShiftDashboardApp() {
+  const { theme, toggleTheme } = useTheme();
   const [authDialogMode, setAuthDialogMode] = useState<AuthDialogMode>("login");
   const [isAuthDialogOpen, setIsAuthDialogOpen] = useState(false);
   const [selectedRole, setSelectedRole] = useState<Role | null>(() => findRoleFromHash());
   const [isSchedulingShift, setIsSchedulingShift] = useState(false);
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [shiftConfig, setShiftConfig] = useState<ShiftConfig | null>(null);
   const [currentShift, setCurrentShift] = useState<CurrentShift | null>(null);
   const [shiftLiveState, setShiftLiveState] = useState<ShiftLiveState | null>(null);
@@ -192,7 +194,8 @@ function ShiftDashboardApp() {
         const accountComplete = myShiftStatus ? myShiftStatus.canAccessShifts : hasCompleteAccount(user);
         const accountMenuUser = user?.robloxUserId ? user : null;
         const selectedCurrentShift = myShiftStatus?.currentShift ?? myShiftStatus?.nextScheduledShift ?? currentShift;
-        const canManageShifts = Boolean(myShiftStatus?.canManageShifts);
+        const canManageShifts = Boolean(myShiftStatus?.canManageShifts ?? user?.permissions.canManageShifts);
+        const isDispatcherRole = selectedRole?.title === "Dispatcher";
         const isSupervisorRole = selectedRole?.title === "Supervisor";
         const hasCurrentShift = Boolean(selectedCurrentShift);
         const hubDeepLink = shiftConfig?.hubDeepLink ?? null;
@@ -204,6 +207,10 @@ function ShiftDashboardApp() {
           event.preventDefault();
 
           if (accountComplete) {
+            if (role.title === "Dispatcher" && !canManageShifts) {
+              return;
+            }
+
             setSelectedRole(role);
             setIsSchedulingShift(false);
             setShiftActionNotice(null);
@@ -380,12 +387,55 @@ function ShiftDashboardApp() {
         const shiftHostAvatarUrl = user?.discord?.avatarUrl ?? null;
         const activeConfirmCopy = confirmShiftAction ? shiftActionCopy[confirmShiftAction] : null;
 
+        if (isDispatcherRole) {
+          return (
+            <>
+              {accountComplete && canManageShifts && user ? (
+                <DispatchWorkspace
+                  user={user}
+                  theme={theme}
+                  isLoggingOut={isLoggingOut}
+                  onThemeToggle={toggleTheme}
+                  onBack={handleBackToRoles}
+                  onAuthRequired={() => {
+                    setAuthDialogMode("login");
+                    setIsAuthDialogOpen(true);
+                  }}
+                  onAccountSettings={handleAccountSettings}
+                  onLogout={handleLogoutAndShift}
+                  onShiftEnded={() => loadShiftState(true)}
+                />
+              ) : (
+                <DispatcherAccessPage
+                  accountComplete={accountComplete}
+                  onBack={handleBackToRoles}
+                  onLogin={() => {
+                    setAuthDialogMode(accountComplete ? "register" : "login");
+                    setIsAuthDialogOpen(true);
+                  }}
+                />
+              )}
+
+              <AuthDialog
+                isOpen={isAuthDialogOpen}
+                mode={authDialogMode}
+                user={user}
+                accountError={accountError}
+                isRefreshing={isRefreshingAccount}
+                onModeChange={setAuthDialogMode}
+                onRefresh={handleRefreshAccountAndShift}
+                onClose={() => setIsAuthDialogOpen(false)}
+              />
+            </>
+          );
+        }
+
         return (
           <DashboardShell
             user={accountMenuUser}
             isLoggingOut={isLoggingOut}
             theme={theme}
-            onThemeToggle={() => setTheme((value) => (value === "dark" ? "light" : "dark"))}
+            onThemeToggle={toggleTheme}
             onAccountSettings={handleAccountSettings}
             onLogout={handleLogoutAndShift}
           >
@@ -487,7 +537,13 @@ function ShiftDashboardApp() {
 
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4 lg:gap-6">
                     {roles.map((role) => (
-                      <RoleCard key={role.title} {...role} onClick={(event) => handleRoleClick(event, role)} />
+                      <RoleCard
+                        key={role.title}
+                        {...role}
+                        locked={role.title === "Dispatcher" && accountComplete && !canManageShifts}
+                        lockedMessage="Supervisor access required"
+                        onClick={(event) => handleRoleClick(event, role)}
+                      />
                     ))}
                   </div>
                 </section>

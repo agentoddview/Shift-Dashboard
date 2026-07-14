@@ -14,7 +14,8 @@ type SFSymbolProps = {
     | "map.pin"
     | "route"
     | "note.text"
-    | "rectangle.portrait.and.arrow.right";
+    | "rectangle.portrait.and.arrow.right"
+    | "lock.fill";
   className?: string;
 };
 
@@ -34,6 +35,15 @@ export function SFSymbol({ name, className = "" }: SFSymbolProps) {
           strokeLinecap="round"
           strokeLinejoin="round"
         />
+      </svg>
+    );
+  }
+
+  if (name === "lock.fill") {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className={className}>
+        <path d="M4.75 7V5.25A3.25 3.25 0 0 1 11.25 5.25V7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+        <path d="M3.25 7H12.75V13.75H3.25V7Z" fill="currentColor" />
       </svg>
     );
   }

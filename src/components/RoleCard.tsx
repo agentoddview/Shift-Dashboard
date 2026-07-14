@@ -10,6 +10,8 @@ type RoleCardProps = {
   status: string;
   className?: string;
   onClick?: MouseEventHandler<HTMLAnchorElement>;
+  locked?: boolean;
+  lockedMessage?: string;
 };
 
 export function RoleCard({
@@ -21,15 +23,20 @@ export function RoleCard({
   status,
   className = "",
   onClick,
+  locked = false,
+  lockedMessage = "Access restricted",
 }: RoleCardProps) {
   return (
     <a
       href={href}
       onClick={onClick}
-      aria-label={`${actionLabel}: ${title}`}
+      aria-label={locked ? `${title}: ${lockedMessage}` : `${actionLabel}: ${title}`}
+      aria-disabled={locked}
       className={[
         "group relative flex h-96 overflow-hidden rounded-lg bg-tile-1 shadow-photo outline-none",
-        "transition duration-200 ease-out hover:-translate-y-1 active:translate-y-0 active:scale-[0.99]",
+        locked
+          ? "cursor-not-allowed opacity-70"
+          : "transition duration-200 ease-out hover:-translate-y-1 active:translate-y-0 active:scale-[0.99]",
         "focus-visible:ring-2 focus-visible:ring-action-focus focus-visible:ring-offset-2 focus-visible:ring-offset-[#070b14]",
         "md:h-80 lg:h-[26rem]",
         className,
@@ -49,18 +56,24 @@ export function RoleCard({
             {status}
           </span>
           <span
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/88 text-ink transition duration-200 group-hover:bg-action group-hover:text-white"
+            className={[
+              "inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/88 text-ink transition duration-200",
+              locked ? "" : "group-hover:bg-action group-hover:text-white",
+            ].join(" ")}
             aria-hidden="true"
           >
-            <SFSymbol name="chevron.right" className="h-4 w-4" />
+            <SFSymbol name={locked ? "lock.fill" : "chevron.right"} className="h-4 w-4" />
           </span>
         </div>
 
         <div>
           <h2 className="text-3xl font-semibold tracking-normal text-white sm:text-4xl lg:text-3xl">{title}</h2>
           <p className="mt-3 max-w-md text-[17px] leading-7 text-white/78">{description}</p>
-          <span className="mt-6 inline-flex min-h-11 items-center rounded-full bg-action px-5 text-[17px] font-normal text-white transition duration-200 group-hover:bg-action-focus group-active:scale-95">
-            {actionLabel}
+          <span className={[
+            "mt-6 inline-flex min-h-11 items-center rounded-full px-5 text-[17px] font-normal text-white",
+            locked ? "border border-white/20 bg-black/55" : "bg-action transition duration-200 group-hover:bg-action-focus group-active:scale-95",
+          ].join(" ")}>
+            {locked ? lockedMessage : actionLabel}
           </span>
         </div>
       </div>
