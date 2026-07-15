@@ -81,6 +81,7 @@ export type LiveMapMaplibreProps = {
   followSelected?: boolean;
   centerOnUserRequest?: { userId: number; nonce: number } | null;
   centerOnStopRequest?: { stopName: string; nonce: number } | null;
+  resetViewRequest?: number;
   className?: string;
   dotRadius?: number;
   zoomToCursor?: boolean;
@@ -646,6 +647,7 @@ const LiveMapMaplibre: React.FC<LiveMapMaplibreProps> = ({
   followSelected = false,
   centerOnUserRequest = null,
   centerOnStopRequest = null,
+  resetViewRequest,
   className,
   dotRadius = 6,
   zoomToCursor = true,
@@ -691,6 +693,7 @@ const LiveMapMaplibre: React.FC<LiveMapMaplibreProps> = ({
   const stopHoverRef = useRef<StopHoverState | null>(null);
   const handledCenterRequestRef = useRef<string | null>(null);
   const handledCenterStopRequestRef = useRef<string | null>(null);
+  const handledResetViewRequestRef = useRef<number | undefined>(resetViewRequest);
   const [hoverState, setHoverState] = useState<HoverState | null>(null);
   const [stopHoverState, setStopHoverState] = useState<StopHoverState | null>(null);
   const [stopsBaseVersion, setStopsBaseVersion] = useState(0);
@@ -3080,6 +3083,20 @@ const LiveMapMaplibre: React.FC<LiveMapMaplibreProps> = ({
   ]);
 
   useEffect(() => {
+    if (
+      resetViewRequest === undefined ||
+      handledResetViewRequestRef.current === resetViewRequest
+    ) {
+      return;
+    }
+    const map = mapRef.current;
+    const bounds = boundsRef?.current;
+    if (!map || !mapReady || !bounds) return;
+    map.fitBounds(bounds, { padding: 40, duration: 450 });
+    handledResetViewRequestRef.current = resetViewRequest;
+  }, [boundsRef, mapReady, mapRef, resetViewRequest]);
+
+  useEffect(() => {
     if (!followSelected || selectedUserId === null) return;
     const map = mapRef.current;
     if (!map || !mapReady) return;
@@ -3836,6 +3853,7 @@ const LiveMapMaplibre: React.FC<LiveMapMaplibreProps> = ({
     typeof hoverPlayer?.bus === "string" && hoverPlayer.bus.trim().length > 0
       ? hoverPlayer.bus.trim()
       : null;
+  const nextStopDisplay = trimToNull(hoverPlayer?.nextStop) ?? "N/A";
 
   const wrapperClassName = className ? `live-map-root ${className}` : "live-map-root";
 
@@ -3888,6 +3906,7 @@ const LiveMapMaplibre: React.FC<LiveMapMaplibreProps> = ({
             <div className="tooltip-row">
               <span className="pill">Route {hoverPlayer.routeCode || "N/A"}</span>
               <span className="pill">Stop {hoverPlayer.currentStopCode || "N/A"}</span>
+              <span className="pill">Next stop {nextStopDisplay}</span>
               <span className="pill">
                 {typeof hoverPlayer.freedriveEnabled === "boolean"
                   ? hoverPlayer.freedriveEnabled ? "Freedrive" : "Service"

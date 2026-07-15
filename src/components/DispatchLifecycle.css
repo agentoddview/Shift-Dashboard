@@ -1,0 +1,277 @@
+.dispatch-lifecycle {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: #eaf0ff;
+  font-family: "Space Grotesk", "Segoe UI", sans-serif;
+  background:
+    radial-gradient(circle at 15% 20%, #162240 0, transparent 30%),
+    radial-gradient(circle at 85% 0%, #1b2a4f 0, transparent 25%),
+    #0b0f1e;
+}
+
+.dispatch-lifecycle button,
+.dispatch-dialog-backdrop button,
+.dispatch-dialog-backdrop textarea {
+  font: inherit;
+}
+
+.dispatch-lifecycle button:focus-visible,
+.dispatch-dialog-backdrop button:focus-visible,
+.dispatch-dialog-backdrop textarea:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
+}
+
+.dispatch-lifecycle__back {
+  position: fixed;
+  top: 18px;
+  left: 18px;
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  border: 1px solid #1f2740;
+  border-radius: 999px;
+  color: #eaf0ff;
+  background: #11182d;
+  cursor: pointer;
+  transition: border-color 180ms ease, transform 180ms ease;
+}
+
+.dispatch-lifecycle__back:hover {
+  border-color: #60a5fa;
+  transform: translateY(-1px);
+}
+
+.dispatch-lifecycle__content {
+  display: grid;
+  max-width: 520px;
+  justify-items: center;
+  padding: 28px;
+  text-align: center;
+}
+
+.dispatch-lifecycle__content > p {
+  margin: 0 0 22px;
+  color: #7d8cab;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.dispatch-lifecycle__content h1 {
+  margin: 18px 0 7px;
+  font-size: clamp(28px, 4vw, 38px);
+  letter-spacing: -0.04em;
+}
+
+.dispatch-lifecycle__content > span:not(.dispatch-lifecycle__spinner) {
+  color: #94a3b8;
+  line-height: 1.6;
+}
+
+.dispatch-lifecycle__action {
+  min-height: 42px;
+  margin-top: 22px;
+  padding: 0 18px;
+  border: 1px solid #2ca7ff;
+  border-radius: 999px;
+  color: white;
+  background: #176ed0;
+  cursor: pointer;
+}
+
+.dispatch-lifecycle__spinner {
+  display: block;
+  width: 36px;
+  height: 36px;
+  border: 3px solid rgb(148 163 184 / 18%);
+  border-top-color: #2ca7ff;
+  border-radius: 50%;
+  animation: dispatch-lifecycle-spin 760ms linear infinite;
+}
+
+@keyframes dispatch-lifecycle-spin {
+  to { transform: rotate(360deg); }
+}
+
+.dispatch-stale-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 2300;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  padding: 24px;
+  color: #fff;
+  text-align: center;
+  background: rgb(7 16 31 / 96%);
+}
+
+.dispatch-stale-cover h2 {
+  margin: 18px 0 5px;
+  font-size: 24px;
+}
+
+.dispatch-stale-cover p {
+  max-width: 470px;
+  margin: 0;
+  color: #94a3b8;
+  line-height: 1.55;
+}
+
+.dispatch-dialog-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 190;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: #eaf0ff;
+  background: rgb(2 6 15 / 84%);
+  backdrop-filter: blur(14px);
+}
+
+.dispatch-tools-dialog {
+  position: relative;
+  width: min(620px, 100%);
+  padding: 34px;
+  border: 1px solid #243149;
+  border-radius: 18px;
+  background: #11182d;
+  box-shadow: 0 28px 80px rgb(0 0 0 / 55%);
+}
+
+.dispatch-dialog-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid #243149;
+  border-radius: 50%;
+  color: #eaf0ff;
+  background: #17223a;
+  cursor: pointer;
+}
+
+.dispatch-tools-dialog > .eyebrow {
+  margin: 0;
+  color: #7d8cab;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.dispatch-tools-dialog h2 {
+  margin: 6px 0 24px;
+  font-size: 27px;
+}
+
+.dispatch-tools-dialog__field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #cbd5e1;
+  font-size: 12px;
+}
+
+.dispatch-tools-dialog textarea {
+  min-height: 110px;
+  resize: vertical;
+  padding: 12px;
+  border: 1px solid #31415e;
+  border-radius: 10px;
+  color: white;
+  background: #0c1225;
+}
+
+.dispatch-tools-dialog__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.dispatch-tools-dialog__actions button {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid #31415e;
+  border-radius: 9px;
+  color: white;
+  background: #17223a;
+  cursor: pointer;
+}
+
+.dispatch-tools-dialog__actions button:first-child {
+  border-color: #2ca7ff;
+  background: #176ed0;
+}
+
+.dispatch-tools-dialog button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.dispatch-tools-dialog__danger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 24px;
+  padding: 16px;
+  border: 1px solid #632b32;
+  border-radius: 12px;
+  background: #2c151c;
+}
+
+.dispatch-tools-dialog__danger > span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dispatch-tools-dialog__danger small {
+  color: #cda2a8;
+}
+
+.dispatch-tools-dialog__danger button {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid #b91c1c;
+  border-radius: 9px;
+  color: white;
+  background: #991b1b;
+  cursor: pointer;
+}
+
+.dispatch-tools-dialog__notice { color: #4ade80; }
+.dispatch-tools-dialog__error { color: #fca5a5; }
+
+@media (max-width: 640px) {
+  .dispatch-lifecycle__back {
+    top: 12px;
+    left: 12px;
+  }
+
+  .dispatch-dialog-backdrop {
+    padding: 12px;
+  }
+
+  .dispatch-tools-dialog {
+    padding: 30px 20px 24px;
+  }
+
+  .dispatch-tools-dialog__danger {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

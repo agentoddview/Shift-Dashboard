@@ -72,6 +72,7 @@ export type LiveMapProps = {
   followSelected?: boolean;
   centerOnPlayerRequest?: { userId: number; nonce: number } | null;
   centerOnStopRequest?: { stopName: string; nonce: number } | null;
+  resetViewRequest?: number;
   resizeKey?: number;
   controlsTopOffset?: number;
 };
@@ -79,6 +80,20 @@ export type LiveMapProps = {
 const DOT_SIZE_KEY = "net-dashboard.dotSize";
 const ZOOM_TO_CURSOR_KEY = "net-dashboard.zoomToCursor";
 const SHOW_STOPS_KEY = "net-dashboard.showStops";
+const MAP_PREFERENCES_CHANGED_EVENT =
+  "net-dashboard-map-preferences-changed";
+
+type MapPreferencesChangedDetail = {
+  dotSize: DotSize;
+  showStops: boolean;
+  zoomToCursor: boolean;
+};
+
+declare global {
+  interface WindowEventMap {
+    "net-dashboard-map-preferences-changed": CustomEvent<MapPreferencesChangedDetail>;
+  }
+}
 
 const DOT_SIZE_MAP: Record<DotSize, number> = {
   small: 5,
@@ -100,6 +115,7 @@ const LiveMap: React.FC<LiveMapProps> = ({
   followSelected = false,
   centerOnPlayerRequest = null,
   centerOnStopRequest = null,
+  resetViewRequest,
   resizeKey,
   controlsTopOffset = 0,
 }) => {
@@ -126,6 +142,39 @@ const LiveMap: React.FC<LiveMapProps> = ({
     } catch {
       // ignore storage errors
     }
+  }, []);
+
+  useEffect(() => {
+    const handleMapPreferencesChanged = (
+      event: WindowEventMap[typeof MAP_PREFERENCES_CHANGED_EVENT],
+    ) => {
+      const { dotSize: nextDotSize, showStops: nextShowStops, zoomToCursor: nextZoomToCursor } =
+        event.detail;
+      if (
+        nextDotSize === "small" ||
+        nextDotSize === "medium" ||
+        nextDotSize === "large"
+      ) {
+        setDotSize(nextDotSize);
+      }
+      if (typeof nextShowStops === "boolean") {
+        setShowStops(nextShowStops);
+      }
+      if (typeof nextZoomToCursor === "boolean") {
+        setZoomToCursor(nextZoomToCursor);
+      }
+    };
+
+    window.addEventListener(
+      MAP_PREFERENCES_CHANGED_EVENT,
+      handleMapPreferencesChanged,
+    );
+    return () => {
+      window.removeEventListener(
+        MAP_PREFERENCES_CHANGED_EVENT,
+        handleMapPreferencesChanged,
+      );
+    };
   }, []);
 
   useEffect(() => {
@@ -261,6 +310,7 @@ const LiveMap: React.FC<LiveMapProps> = ({
           followSelected={followSelected}
           centerOnUserRequest={centerOnPlayerRequest}
           centerOnStopRequest={centerOnStopRequest}
+          resetViewRequest={resetViewRequest}
           dotRadius={dotRadius}
           zoomToCursor={zoomToCursor}
           showStops={showStops}
@@ -269,7 +319,7 @@ const LiveMap: React.FC<LiveMapProps> = ({
           boundsRef={boundsRef}
         />
         <div className="map-overlay">
-          {!hasServers && <div className="muted small map-empty">No servers available.</div>}
+          {!hasServers && <div className="muted small map-empty">No shift server available.</div>}
           {playersWithPos.length === 0 && hasServers && (
             <div className="muted small map-empty">No player coordinates for this server.</div>
           )}
