@@ -9,6 +9,7 @@ import maplibregl, {
 } from "maplibre-gl";
 import { useTheme } from "../ThemeContext";
 import type { StopOverlayContext } from "../LiveMap";
+import type { RouteRunDetail } from "../api/routeRuns";
 import { isRoutedRouteCode, isValidVehicle } from "./liveVehicle";
 import {
   resolveStableWorldToMapLinear,
@@ -75,6 +76,8 @@ export type LiveMapMaplibreProps = {
   selectedUserId: number | null;
   selectedStopName?: string | null;
   activeRouteRunId?: string | null;
+  currentRouteRun?: RouteRunDetail | null;
+  selectedRouteRun?: RouteRunDetail | null;
   stopOverlayContext?: StopOverlayContext | null;
   onSelectUserId: (userId: number | null) => void;
   onSelectStopName?: (stopName: string | null) => void;
@@ -641,6 +644,8 @@ const LiveMapMaplibre: React.FC<LiveMapMaplibreProps> = ({
   selectedUserId,
   selectedStopName = null,
   activeRouteRunId = null,
+  currentRouteRun = null,
+  selectedRouteRun = null,
   stopOverlayContext = null,
   onSelectUserId,
   onSelectStopName,
@@ -743,15 +748,11 @@ const LiveMapMaplibre: React.FC<LiveMapMaplibreProps> = ({
   const selectionTokenRef = useRef(0);
   const [activeSelectionToken, setActiveSelectionToken] = useState(0);
   const extentAspectRef = useRef(1);
-  const currentRouteRun = null;
   const isCurrentRouteRunActive =
     activeRouteRunId !== null &&
     currentRouteRun !== null &&
     currentRouteRun !== undefined &&
     currentRouteRun.id === activeRouteRunId;
-  const shouldFetchRouteRunDetail =
-    activeRouteRunId !== null && !isCurrentRouteRunActive;
-  const selectedRouteRun = null;
   const activeRouteRun = activeRouteRunId
     ? isCurrentRouteRunActive
       ? currentRouteRun

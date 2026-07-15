@@ -7,6 +7,7 @@ import LiveMapMaplibre, {
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { Maximize2, Minus, Plus, RotateCcw, Settings } from "lucide-react";
 import { parseOrderedStops } from "./map/routeStopOrdering";
+import type { RouteRunDetail } from "./api/routeRuns";
 
 export type LiveMapPlayerRecord = {
   userId: number;
@@ -63,6 +64,8 @@ export type LiveMapProps = {
   highlightedPlayerId: number | null;
   selectedStopName?: string | null;
   activeRouteRunId?: string | null;
+  currentRouteRun?: RouteRunDetail | null;
+  selectedRouteRun?: RouteRunDetail | null;
   stopOverlayContext?: StopOverlayContext | null;
   onSelectPlayer?: (value: number | null | ((prev: number | null) => number | null)) => void;
   onSelectStop?: (stopName: string | null) => void;
@@ -106,6 +109,8 @@ const LiveMap: React.FC<LiveMapProps> = ({
   highlightedPlayerId,
   selectedStopName = null,
   activeRouteRunId = null,
+  currentRouteRun = null,
+  selectedRouteRun = null,
   stopOverlayContext = null,
   onSelectPlayer,
   onSelectStop,
@@ -304,6 +309,8 @@ const LiveMap: React.FC<LiveMapProps> = ({
           selectedUserId={highlightedPlayerId}
           selectedStopName={selectedStopName}
           activeRouteRunId={activeRouteRunId}
+          currentRouteRun={currentRouteRun}
+          selectedRouteRun={selectedRouteRun}
           stopOverlayContext={stopOverlayContext}
           onSelectUserId={handleSelectUserId}
           onSelectStopName={handleSelectStopName}

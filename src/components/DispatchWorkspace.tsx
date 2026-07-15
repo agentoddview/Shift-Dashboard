@@ -1,8 +1,11 @@
 import { ChevronLeft, LocateFixed, ShieldCheck, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { resolveCurrentRunSelection } from "../api/routeRuns";
 import type { AccountUser } from "../auth";
 import type { Player, Server } from "../dashboard";
-import LiveMap from "../LiveMap";
+import { useCurrentRouteRun } from "../hooks/useCurrentRouteRun";
+import { useRouteRun } from "../hooks/useRouteRun";
+import LiveMap, { type StopOverlayContext } from "../LiveMap";
 import { getFallbackOrderedStopsForRoute, normalizeStopNameKey } from "../map/routeStopOrdering";
 import {
   endShift,
@@ -104,6 +107,12 @@ function readStoredCategories() {
 function toNumber(value: unknown) {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+function trimToNull(value: unknown) {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
 }
 
 function inferRouteData(player: ShiftPlayerPresence) {
@@ -331,6 +340,8 @@ export function DispatchWorkspace({
   const [selectionKind, setSelectionKind] = useState<"player" | "stop" | null>(null);
   const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
   const [selectedStopName, setSelectedStopName] = useState<string | null>(null);
+  const [activeRouteRunId, setActiveRouteRunId] = useState<string | null>(null);
+  const [selectedRouteRunId, setSelectedRouteRunId] = useState<string | null>(null);
   const [centerPlayerNonce, setCenterPlayerNonce] = useState(0);
   const [centerStopNonce, setCenterStopNonce] = useState(0);
   const [resetViewNonce, setResetViewNonce] = useState(0);
@@ -348,6 +359,8 @@ export function DispatchWorkspace({
   const [avatarMap, setAvatarMap] = useState<Record<number, string>>({});
   const afterEventIdRef = useRef(0);
   const eventShiftIdRef = useRef<string | null>(null);
+  const defaultRunSelectionRef = useRef<string | null>(null);
+  const previousCurrentRunIdRef = useRef<string | null | undefined>(undefined);
 
   const loadDispatch = useCallback(
     async (initial = false) => {
@@ -477,6 +490,100 @@ export function DispatchWorkspace({
     () => normalizedPlayers.find((player) => player.userId === selectedPlayerId) || null,
     [normalizedPlayers, selectedPlayerId],
   );
+
+  const routeRunsLive = dispatch?.availability === "online" && !error;
+  const routeRunShiftId = routeRunsLive ? shiftId : null;
+  const routeRunServerId = routeRunsLive ? serverKey : null;
+  const routeRunUserId = selectedPlayer?.userId ?? null;
+  const routeRunContextKey =
+    routeRunShiftId && routeRunServerId && routeRunUserId !== null
+      ? `${routeRunShiftId}:${routeRunServerId}:${routeRunUserId}`
+      : null;
+  const currentRouteRunQuery = useCurrentRouteRun(
+    routeRunShiftId,
+    routeRunServerId,
+    routeRunUserId,
+  );
+  const currentRouteRun = currentRouteRunQuery.data;
+  const currentRunSelection = useMemo(
+    () => resolveCurrentRunSelection(currentRouteRun),
+    [currentRouteRun],
+  );
+  const isCurrentRouteRunActive =
+    activeRouteRunId !== null &&
+    currentRouteRun !== null &&
+    currentRouteRun !== undefined &&
+    currentRouteRun.id === activeRouteRunId;
+  const selectedRouteRunQuery = useRouteRun(
+    routeRunShiftId,
+    routeRunServerId,
+    routeRunUserId,
+    activeRouteRunId,
+    { enabled: activeRouteRunId !== null && !isCurrentRouteRunActive },
+  );
+  const selectedRouteRun = selectedRouteRunQuery.data;
+  const activeRouteRunDetail = activeRouteRunId
+    ? isCurrentRouteRunActive
+      ? currentRouteRun
+      : selectedRouteRun
+    : null;
+  const stopOverlayContext = useMemo<StopOverlayContext>(() => {
+    if (activeRouteRunId !== null && activeRouteRunDetail) {
+      return {
+        mode: "run",
+        routeCode: trimToNull(activeRouteRunDetail.route_code) || "",
+        currentStop: trimToNull(activeRouteRunDetail.currentStop),
+        nextStop: trimToNull(activeRouteRunDetail.nextStop),
+        runId: activeRouteRunDetail.id,
+      };
+    }
+    return {
+      mode: "live",
+      routeCode: trimToNull(selectedPlayer?.routeCode),
+      currentStop: trimToNull(selectedPlayer?.currentStopCode),
+      nextStop: trimToNull(selectedPlayer?.nextStop),
+    };
+  }, [activeRouteRunDetail, activeRouteRunId, selectedPlayer]);
+
+  useEffect(() => {
+    setActiveRouteRunId(null);
+    setSelectedRouteRunId(null);
+    defaultRunSelectionRef.current = null;
+    previousCurrentRunIdRef.current = undefined;
+  }, [routeRunContextKey]);
+
+  useEffect(() => {
+    if (!routeRunContextKey || !currentRouteRunQuery.isFetched || currentRouteRunQuery.error) return;
+    if (defaultRunSelectionRef.current === routeRunContextKey) return;
+    setActiveRouteRunId(currentRunSelection.activeRouteRunId);
+    setSelectedRouteRunId(currentRunSelection.selectedRouteRunId);
+    defaultRunSelectionRef.current = routeRunContextKey;
+  }, [currentRouteRunQuery.error, currentRouteRunQuery.isFetched, currentRunSelection, routeRunContextKey]);
+
+  useEffect(() => {
+    if (!routeRunContextKey || !currentRouteRunQuery.isFetched || currentRouteRunQuery.error) return;
+    const nextRunId = currentRunSelection.activeRouteRunId;
+    const previousRunId = previousCurrentRunIdRef.current;
+    previousCurrentRunIdRef.current = nextRunId;
+    if (previousRunId === undefined || previousRunId === nextRunId) return;
+    setActiveRouteRunId(nextRunId);
+    setSelectedRouteRunId(currentRunSelection.selectedRouteRunId);
+  }, [currentRouteRunQuery.error, currentRouteRunQuery.isFetched, currentRunSelection, routeRunContextKey]);
+
+  const handleSelectRouteRun = useCallback((runId: string) => {
+    setActiveRouteRunId(runId);
+    setSelectedRouteRunId(runId);
+  }, []);
+
+  const handleBackToCurrentRun = useCallback(() => {
+    setActiveRouteRunId(currentRunSelection.activeRouteRunId);
+    setSelectedRouteRunId(currentRunSelection.selectedRouteRunId);
+  }, [currentRunSelection]);
+
+  const showBackToCurrentRun =
+    selectedRouteRunId !== null &&
+    (selectedRouteRunId !== currentRunSelection.selectedRouteRunId ||
+      activeRouteRunId !== currentRunSelection.activeRouteRunId);
 
   useEffect(() => {
     const missingIds = normalizedPlayers
@@ -666,9 +773,12 @@ export function DispatchWorkspace({
       ) : panelMode === "player" ? (
         <LivePlayerMenu
           player={selectedPlayer}
+          shiftId={routeRunShiftId}
           serverId={serverKey}
           serverLabel={SERVER_LABEL}
           avatarUrl={selectedPlayer ? avatarMap[selectedPlayer.userId] || null : null}
+          selectedRouteRunId={selectedRouteRunId}
+          showBackToCurrentRun={showBackToCurrentRun}
           onCenterOnMap={
             selectedPlayer
               ? () => {
@@ -676,6 +786,8 @@ export function DispatchWorkspace({
                 }
               : undefined
           }
+          onSelectRouteRun={handleSelectRouteRun}
+          onBackToCurrentRun={handleBackToCurrentRun}
           onViewRoute={() => setPanelMode("route")}
           onClose={() => {
             setSelectedPlayerId(null);
@@ -809,12 +921,10 @@ export function DispatchWorkspace({
         servers={stale ? [] : servers}
         highlightedPlayerId={selectedPlayerId}
         selectedStopName={selectedStopName}
-        stopOverlayContext={{
-          mode: "live",
-          routeCode: selectedPlayer?.routeCode || null,
-          currentStop: selectedPlayer?.currentStopCode || null,
-          nextStop: selectedPlayer?.nextStop || null,
-        }}
+        activeRouteRunId={activeRouteRunId}
+        currentRouteRun={currentRouteRun ?? null}
+        selectedRouteRun={selectedRouteRun ?? null}
+        stopOverlayContext={stopOverlayContext}
         onSelectPlayer={(value) => {
           const next = typeof value === "function" ? value(selectedPlayerId) : value;
           if (next === null) {
