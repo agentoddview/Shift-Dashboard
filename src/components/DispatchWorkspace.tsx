@@ -8,6 +8,7 @@ import { useRouteRun } from "../hooks/useRouteRun";
 import LiveMap, { type StopOverlayContext } from "../LiveMap";
 import { getFallbackOrderedStopsForRoute, normalizeStopNameKey } from "../map/routeStopOrdering";
 import {
+  assignShiftDispatchRoute,
   getShiftDispatch,
   getShiftDispatchEvents,
   shiftsConfig,
@@ -15,6 +16,7 @@ import {
   type ShiftDispatchEvent,
   type ShiftDispatchState,
   type ShiftPlayerPresence,
+  type ShiftRouteAssignment,
 } from "../shifts";
 import { formatRelativeTime } from "../utils/relativeTime";
 import PlayerRow from "../PlayerRow";
@@ -25,6 +27,7 @@ import LivePlayerMenu from "./LivePlayerMenu";
 import MapShell from "./MapShell";
 import PanelModeRow, { type PanelMode } from "./PanelModeRow";
 import RouteTimelineMenu from "./RouteTimelineMenu";
+import RouteAssignmentWorkspace from "./RouteAssignmentWorkspace";
 import StopSelectMenu from "./StopSelectMenu";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "../dashboardLayout.css";
@@ -250,6 +253,7 @@ export function DispatchWorkspace({
   const [error, setError] = useState<string | null>(null);
   const [accessDenied, setAccessDenied] = useState(false);
   const [panelMode, setPanelMode] = useState<PanelMode>("servers");
+  const [workspacePage, setWorkspacePage] = useState<"dispatch" | "routes">("dispatch");
   const [selectionKind, setSelectionKind] = useState<"player" | "stop" | null>(null);
   const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
   const [selectedStopName, setSelectedStopName] = useState<string | null>(null);
@@ -540,6 +544,19 @@ export function DispatchWorkspace({
     if (center) setCenterPlayerNonce((value) => value + 1);
   }, []);
 
+  const openPlayerFromRoutes = useCallback((userId: number) => {
+    setWorkspacePage("dispatch");
+    setPanelMode("player");
+    selectPlayer(userId, true);
+  }, [selectPlayer]);
+
+  const assignRoute = useCallback(async (userId: number, routeCode: string): Promise<ShiftRouteAssignment> => {
+    if (!shiftId) throw new Error("The active shift is no longer available.");
+    const response = await assignShiftDispatchRoute(shiftId, userId, routeCode);
+    void loadDispatch(false);
+    return response.assignment;
+  }, [loadDispatch, shiftId]);
+
   const selectStop = useCallback((stopName: string | null, center = true) => {
     setSelectedStopName(stopName);
     if (stopName) {
@@ -734,15 +751,17 @@ export function DispatchWorkspace({
       liveLabel={stale ? "Reconnecting" : "Live"}
       showLiveDot
       showServerSelect={false}
-      panelModeRow={<PanelModeRow mode={panelMode} setMode={setPanelMode} />}
+      activePage={workspacePage}
+      onPageChange={setWorkspacePage}
+      panelModeRow={workspacePage === "dispatch" ? <PanelModeRow mode={panelMode} setMode={setPanelMode} /> : null}
       topRightStats={{
         playersOnline: stale ? "—" : dispatch.counts.players,
         lastUpdated: error ? "Error" : formatRelativeTime(dispatch.lastUpdatedAt),
       }}
       drawerTitle={drawerTitle}
-      drawerOpen
+      drawerOpen={workspacePage === "dispatch"}
       drawerContent={drawerContent}
-      floatingBottomRight={notifications}
+      floatingBottomRight={workspacePage === "dispatch" ? notifications : null}
       modalContent={
         <>
           {stale ? (
@@ -785,6 +804,17 @@ export function DispatchWorkspace({
         if (!isLoggingOut) void onLogout();
       }}
     >
+      {workspacePage === "routes" ? (
+        <RouteAssignmentWorkspace
+          players={normalizedPlayers}
+          presence={players}
+          scheduledRoutes={dispatch.shift?.routes || []}
+          avatarUrl={avatarUrl}
+          disabled={stale}
+          onAssign={assignRoute}
+          onOpenPlayer={openPlayerFromRoutes}
+        />
+      ) : (
       <LiveMap
         servers={stale ? [] : servers}
         highlightedPlayerId={selectedPlayerId}
@@ -814,6 +844,7 @@ export function DispatchWorkspace({
         onToggleFullscreen={() => setIsMapFullscreen((value) => !value)}
         onExitFullscreen={() => setIsMapFullscreen(false)}
       />
+      )}
 
     </MapShell>
   );

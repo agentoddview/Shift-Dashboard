@@ -30,6 +30,8 @@ type MapShellProps = {
   modalContent?: React.ReactNode;
   onOpenSettings: () => void;
   onBack: () => void;
+  activePage?: "dispatch" | "routes";
+  onPageChange?: (page: "dispatch" | "routes") => void;
   onLogout: () => void;
   children: React.ReactNode;
 };
@@ -54,6 +56,8 @@ const MapShell: React.FC<MapShellProps> = ({
   modalContent,
   onOpenSettings,
   onBack,
+  activePage = "dispatch",
+  onPageChange,
   onLogout,
   children,
 }) => {
@@ -93,7 +97,13 @@ const MapShell: React.FC<MapShellProps> = ({
           <div className="page-shell__container map-shell-overlay-container">
             <div className="map-shell-header-grid">
               <div className="map-shell-top-left">
-                <MapHudTopLeft title={title} eyebrow={eyebrow} onBack={onBack} />
+                <MapHudTopLeft
+                  title={title}
+                  eyebrow={eyebrow}
+                  onBack={onBack}
+                  activePage={activePage}
+                  onPageChange={onPageChange}
+                />
               </div>
             </div>
 

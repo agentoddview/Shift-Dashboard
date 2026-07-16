@@ -5,12 +5,16 @@ type MapHudTopLeftProps = {
   title?: string;
   eyebrow?: string;
   onBack: () => void;
+  activePage?: "dispatch" | "routes";
+  onPageChange?: (page: "dispatch" | "routes") => void;
 };
 
 const MapHudTopLeft: React.FC<MapHudTopLeftProps> = ({
   title = "Operations Pulse",
   eyebrow = "Shift Dispatch",
   onBack,
+  activePage = "dispatch",
+  onPageChange,
 }) => (
   <div className="map-shell-card hudTopLeft">
     <div className="hudTopLeft-head">
@@ -29,10 +33,19 @@ const MapHudTopLeft: React.FC<MapHudTopLeftProps> = ({
       </button>
       <button
         type="button"
-        className="nav-link nav-link--active"
-        aria-current="page"
+        className={`nav-link${activePage === "dispatch" ? " nav-link--active" : ""}`}
+        aria-current={activePage === "dispatch" ? "page" : undefined}
+        onClick={() => onPageChange?.("dispatch")}
       >
         Dispatch
+      </button>
+      <button
+        type="button"
+        className={`nav-link${activePage === "routes" ? " nav-link--active" : ""}`}
+        aria-current={activePage === "routes" ? "page" : undefined}
+        onClick={() => onPageChange?.("routes")}
+      >
+        Routes
       </button>
     </nav>
   </div>

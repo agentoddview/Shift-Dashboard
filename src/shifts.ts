@@ -152,11 +152,45 @@ export type ShiftPlayerPresence = {
   cash?: number | null;
   stopsServed?: number | null;
   freedriveEnabled?: boolean | null;
+  availableRoutes?: ShiftAvailableRoute[];
+  awaitingRouteAssignment?: boolean | null;
+  routeAssignmentReady?: boolean | null;
+  routeAssignment?: ShiftRouteAssignment | null;
   status?: string | null;
   position?: Record<string, number> | null;
   joinedAt?: string | null;
   lastSeenAt?: string | null;
   updatedAt?: string | null;
+};
+
+export type ShiftAvailableRoute = {
+  code: string;
+  label: string;
+  direction?: string | null;
+  description?: string | null;
+};
+
+export type ShiftRouteAssignmentStatus =
+  | "pending"
+  | "picked_up"
+  | "succeeded"
+  | "failed"
+  | "skipped"
+  | "expired"
+  | "cancelled";
+
+export type ShiftRouteAssignment = {
+  batchId: string;
+  status: ShiftRouteAssignmentStatus;
+  robloxUserId: number;
+  routeCode: string | null;
+  expectedVehicle?: string | null;
+  expectedBus?: string | null;
+  issuedAt?: string | null;
+  expiresAt?: string | null;
+  acknowledgedAt?: string | null;
+  failureCode?: string | null;
+  failureMessage?: string | null;
 };
 
 export type ShiftBusPresence = {
@@ -219,6 +253,7 @@ export type ShiftDispatchState = {
   };
   lastUpdatedAt?: string | null;
   hubDeepLink?: string | null;
+  routeAssignments?: ShiftRouteAssignment[];
 };
 
 export type ShiftDispatchEvent = {
@@ -453,6 +488,20 @@ export async function setShiftDispatchBanner(id: string, message: string) {
     method: "POST",
     body: { message },
   });
+}
+
+export async function assignShiftDispatchRoute(
+  id: string,
+  robloxUserId: number,
+  routeCode: string,
+) {
+  return fetchShiftJson<{ assignment: ShiftRouteAssignment }>(
+    `/shifts/${encodeURIComponent(id)}/dispatch/players/${encodeURIComponent(robloxUserId)}/route-assignment`,
+    {
+      method: "POST",
+      body: { routeCode },
+    },
+  );
 }
 
 export async function createShift(payload: ShiftPayload) {
