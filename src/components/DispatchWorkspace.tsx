@@ -11,10 +11,16 @@ import {
   assignShiftDispatchRoute,
   getShiftDispatch,
   getShiftDispatchEvents,
+  getShiftPlayerActions,
+  runShiftPlayerAction,
   shiftsConfig,
   ShiftApiError,
+  type ShiftBusCatalogVariant,
+  type ShiftBusCatalogVehicle,
   type ShiftDispatchEvent,
   type ShiftDispatchState,
+  type ShiftPlayerActionCommand,
+  type ShiftPlayerActionRequest,
   type ShiftPlayerPresence,
   type ShiftRouteAssignment,
 } from "../shifts";
@@ -26,6 +32,13 @@ import LiveNotificationsPanel, { type DispatchNotificationCategory } from "./Liv
 import LivePlayerMenu from "./LivePlayerMenu";
 import MapShell from "./MapShell";
 import PanelModeRow, { type PanelMode } from "./PanelModeRow";
+import {
+  BusSpawnDialog,
+  KickDialog,
+  PlayerActionsContextMenu,
+  PlayerActionsPanel,
+  type PlayerActionId,
+} from "./PlayerActionsSurface";
 import RouteTimelineMenu from "./RouteTimelineMenu";
 import RouteAssignmentWorkspace from "./RouteAssignmentWorkspace";
 import StopSelectMenu from "./StopSelectMenu";
@@ -272,10 +285,24 @@ export function DispatchWorkspace({
   const [events, setEvents] = useState<ShiftDispatchEvent[]>([]);
   const [eventError, setEventError] = useState<string | null>(null);
   const [avatarMap, setAvatarMap] = useState<Record<number, string>>({});
+  const [actionContextMenu, setActionContextMenu] = useState<{
+    userId: number;
+    x: number;
+    y: number;
+  } | null>(null);
+  const [actionHistory, setActionHistory] = useState<ShiftPlayerActionCommand[]>([]);
+  const [actionHistoryLoading, setActionHistoryLoading] = useState(false);
+  const [actionHistoryError, setActionHistoryError] = useState<string | null>(null);
+  const [actionSubmitting, setActionSubmitting] = useState(false);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [kickDialog, setKickDialog] = useState<{ userId: number; custom: boolean } | null>(null);
+  const [busDialog, setBusDialog] = useState<{ userId: number; forceReplace: boolean } | null>(null);
   const afterEventIdRef = useRef(0);
   const eventShiftIdRef = useRef<string | null>(null);
   const defaultRunSelectionRef = useRef<string | null>(null);
   const previousCurrentRunIdRef = useRef<string | null | undefined>(undefined);
+  const submittedActionBatchesRef = useRef(new Set<string>());
+  const announcedActionResultsRef = useRef(new Set<string>());
 
   const loadDispatch = useCallback(
     async (initial = false) => {
@@ -313,6 +340,9 @@ export function DispatchWorkspace({
   useEffect(() => {
     if (error || (dispatch && dispatch.availability !== "online")) {
       setSettingsOpen(false);
+      setActionContextMenu(null);
+      setKickDialog(null);
+      setBusDialog(null);
     }
   }, [dispatch, error]);
 
@@ -404,6 +434,96 @@ export function DispatchWorkspace({
     () => normalizedPlayers.find((player) => player.userId === selectedPlayerId) || null,
     [normalizedPlayers, selectedPlayerId],
   );
+  const contextMenuPlayer = useMemo(
+    () => normalizedPlayers.find((player) => player.userId === actionContextMenu?.userId) || null,
+    [actionContextMenu?.userId, normalizedPlayers],
+  );
+  const kickDialogPlayer = useMemo(
+    () => normalizedPlayers.find((player) => player.userId === kickDialog?.userId) || null,
+    [kickDialog?.userId, normalizedPlayers],
+  );
+  const busDialogPlayer = useMemo(
+    () => normalizedPlayers.find((player) => player.userId === busDialog?.userId) || null,
+    [busDialog?.userId, normalizedPlayers],
+  );
+  const actionPending = actionSubmitting || actionHistory.some(
+    (command) => command.status === "pending" || command.status === "picked_up",
+  );
+
+  const loadActionHistory = useCallback(async (userId: number, quiet = false) => {
+    if (!shiftId) return;
+    if (!quiet) setActionHistoryLoading(true);
+    try {
+      const response = await getShiftPlayerActions(shiftId, userId, 20);
+      setActionHistory(response.actions);
+      setActionHistoryError(null);
+    } catch (nextError) {
+      setActionHistoryError(nextError instanceof Error ? nextError.message : "Action history is unavailable.");
+    } finally {
+      if (!quiet) setActionHistoryLoading(false);
+    }
+  }, [shiftId]);
+
+  useEffect(() => {
+    setActionHistory([]);
+    setActionHistoryError(null);
+  }, [selectedPlayerId]);
+
+  useEffect(() => {
+    if (!selectedPlayerId || !shiftId || dispatch?.availability !== "online") {
+      setActionHistory([]);
+      setActionHistoryError(null);
+      setActionHistoryLoading(false);
+      return;
+    }
+    let cancelled = false;
+    const run = async (quiet: boolean) => {
+      if (cancelled) return;
+      await loadActionHistory(selectedPlayerId, quiet);
+    };
+    void run(false);
+    const interval = window.setInterval(() => void run(true), actionPending ? 1_200 : 5_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [actionPending, dispatch?.availability, loadActionHistory, selectedPlayerId, shiftId]);
+
+  useEffect(() => {
+    const latest = actionHistory.find(
+      (command) =>
+        submittedActionBatchesRef.current.has(command.batchId) &&
+        Boolean(command.acknowledgedAt) &&
+        !announcedActionResultsRef.current.has(command.batchId),
+    );
+    if (
+      !latest ||
+      !latest.acknowledgedAt ||
+      !submittedActionBatchesRef.current.has(latest.batchId) ||
+      announcedActionResultsRef.current.has(latest.batchId)
+    ) return;
+    announcedActionResultsRef.current.add(latest.batchId);
+    if (latest.status === "succeeded") {
+      setActionNotice(latest.resultMessage || "Player action completed.");
+    } else if (["failed", "expired", "skipped", "cancelled"].includes(latest.status)) {
+      setActionNotice(latest.error || latest.resultMessage || "Player action failed.");
+      if (latest.resultCode === "existing_vehicle_requires_confirmation") {
+        setBusDialog({ userId: latest.targetRobloxUserId, forceReplace: true });
+      }
+    }
+  }, [actionHistory]);
+
+  useEffect(() => {
+    if (!actionNotice) return;
+    const timer = window.setTimeout(() => setActionNotice(null), 4_500);
+    return () => window.clearTimeout(timer);
+  }, [actionNotice]);
+
+  useEffect(() => {
+    if (actionContextMenu && !contextMenuPlayer) setActionContextMenu(null);
+    if (kickDialog && !kickDialogPlayer) setKickDialog(null);
+    if (busDialog && !busDialogPlayer) setBusDialog(null);
+  }, [actionContextMenu, busDialog, busDialogPlayer, contextMenuPlayer, kickDialog, kickDialogPlayer]);
 
   const routeRunsLive = dispatch?.availability === "online" && !error;
   const routeRunShiftId = routeRunsLive ? shiftId : null;
@@ -544,6 +664,101 @@ export function DispatchWorkspace({
     if (center) setCenterPlayerNonce((value) => value + 1);
   }, []);
 
+  const openPlayerContextMenu = useCallback(
+    (event: { preventDefault?: () => void; clientX: number; clientY: number }, userId: number) => {
+      event.preventDefault?.();
+      selectPlayer(userId);
+      setActionContextMenu({ userId, x: event.clientX, y: event.clientY });
+    },
+    [selectPlayer],
+  );
+
+  const getActionDisabledReason = useCallback((action: PlayerActionId, userId: number) => {
+    if (dispatch?.availability !== "online" || error) return "Live server connection required.";
+    if (!normalizedPlayers.some((player) => player.userId === userId)) return "Player left the server.";
+    if (Number(dispatch.actionContext?.actorRobloxUserId) === userId) return "You cannot use actions on yourself.";
+    if (actionPending) return "Wait for the current action to finish.";
+    if (
+      (action === "teleport_self_to_player" || action === "bring_player_to_self") &&
+      dispatch.actionContext?.actorPresent !== true
+    ) {
+      return "Join Lower Mystic first.";
+    }
+    return null;
+  }, [actionPending, dispatch?.actionContext?.actorPresent, dispatch?.actionContext?.actorRobloxUserId, dispatch?.availability, error, normalizedPlayers]);
+
+  const submitPlayerAction = useCallback(async (userId: number, body: ShiftPlayerActionRequest) => {
+    if (!shiftId) throw new Error("The active shift is no longer available.");
+    setActionSubmitting(true);
+    setActionHistoryError(null);
+    try {
+      const response = await runShiftPlayerAction(shiftId, userId, body);
+      submittedActionBatchesRef.current.add(response.actionCommand.batchId);
+      setActionHistory((current) => [
+        response.actionCommand,
+        ...current.filter((command) => command.batchId !== response.actionCommand.batchId),
+      ].slice(0, 20));
+      setActionNotice("Action queued for Lower Mystic.");
+      return response.actionCommand;
+    } finally {
+      setActionSubmitting(false);
+    }
+  }, [shiftId]);
+
+  const handleActionIntent = useCallback((action: PlayerActionId, userId: number) => {
+    if (getActionDisabledReason(action, userId)) return;
+    if (action === "spawn_bus") {
+      setBusDialog({ userId, forceReplace: false });
+      return;
+    }
+    if (action === "kick" || action === "kick_with_reason") {
+      setKickDialog({ userId, custom: action === "kick_with_reason" });
+      return;
+    }
+    const request: ShiftPlayerActionRequest = action === "team_bus_operator"
+      ? { action: "set_team", team: "Bus Operator" }
+      : action === "team_passenger"
+        ? { action: "set_team", team: "Passenger" }
+        : action === "team_transit_police"
+          ? { action: "set_team", team: "Transit Police" }
+          : { action };
+    void submitPlayerAction(userId, request).catch((nextError) => {
+      setActionNotice(nextError instanceof Error ? nextError.message : "Player action failed.");
+    });
+  }, [getActionDisabledReason, submitPlayerAction]);
+
+  const confirmKick = useCallback((reason?: string) => {
+    const dialog = kickDialog;
+    if (!dialog) return;
+    void submitPlayerAction(dialog.userId, reason ? { action: "kick", reason } : { action: "kick" })
+      .then(() => setKickDialog(null))
+      .catch((nextError) => {
+        setActionNotice(nextError instanceof Error ? nextError.message : "Kick failed.");
+      });
+  }, [kickDialog, submitPlayerAction]);
+
+  const spawnBusForPlayer = useCallback((
+    vehicle: ShiftBusCatalogVehicle,
+    variant: ShiftBusCatalogVariant,
+    replaceExisting: boolean,
+  ) => {
+    const dialog = busDialog;
+    if (!dialog) return;
+    void submitPlayerAction(dialog.userId, {
+      action: "spawn_bus",
+      vehicleName: vehicle.vehicleName,
+      variantName: variant.variantName,
+      replaceExisting,
+    })
+      .then(() => setBusDialog(null))
+      .catch((nextError) => {
+        if (nextError instanceof ShiftApiError && nextError.code === "existing_vehicle_requires_confirmation") {
+          setBusDialog({ userId: dialog.userId, forceReplace: true });
+        }
+        setActionNotice(nextError instanceof Error ? nextError.message : "Bus spawn failed.");
+      });
+  }, [busDialog, submitPlayerAction]);
+
   const openPlayerFromRoutes = useCallback((userId: number) => {
     setWorkspacePage("dispatch");
     setPanelMode("player");
@@ -626,7 +841,9 @@ export function DispatchWorkspace({
           ? "Live Bus Menu"
           : panelMode === "route"
             ? "Route Map"
-            : "Stop Select";
+            : panelMode === "actions"
+              ? "Actions"
+              : "Stop Select";
 
   const drawerContent = (
     <div key={panelMode} className={`left-panel-view left-panel-view--${panelMode}`}>
@@ -656,6 +873,7 @@ export function DispatchWorkspace({
                       selectPlayer(player.userId);
                       setPanelMode("player");
                     }}
+                    onContextMenu={(event) => openPlayerContextMenu(event, player.userId)}
                   />
                 ))
               ) : (
@@ -686,6 +904,7 @@ export function DispatchWorkspace({
             setSelectedPlayerId(null);
             setSelectionKind(selectedStopName ? "stop" : null);
           }}
+          onPlayerContextMenu={openPlayerContextMenu}
         />
       ) : panelMode === "route" ? (
         <RouteTimelineMenu
@@ -704,6 +923,18 @@ export function DispatchWorkspace({
             selectPlayer(userId, true);
             setPanelMode("player");
           }}
+          onPlayerContextMenu={openPlayerContextMenu}
+        />
+      ) : panelMode === "actions" ? (
+        <PlayerActionsPanel
+          player={selectedPlayer}
+          avatarUrl={selectedPlayer ? avatarUrl(selectedPlayer.userId) : null}
+          history={actionHistory}
+          historyLoading={actionHistoryLoading}
+          historyError={actionHistoryError}
+          pending={actionPending}
+          disabledReason={(action) => selectedPlayer ? getActionDisabledReason(action, selectedPlayer.userId) : "Select a player."}
+          onAction={(action) => selectedPlayer && handleActionIntent(action, selectedPlayer.userId)}
         />
       ) : (
         <StopSelectMenu
@@ -716,6 +947,7 @@ export function DispatchWorkspace({
             selectPlayer(userId, true);
             setPanelMode("player");
           }}
+          onPlayerContextMenu={openPlayerContextMenu}
         />
       )}
     </div>
@@ -796,6 +1028,43 @@ export function DispatchWorkspace({
               }}
             />
           ) : null}
+
+          {actionNotice ? (
+            <div className="dispatch-action-notice" role="status">{actionNotice}</div>
+          ) : null}
+
+          {actionContextMenu && contextMenuPlayer ? (
+            <PlayerActionsContextMenu
+              player={contextMenuPlayer}
+              x={actionContextMenu.x}
+              y={actionContextMenu.y}
+              pending={actionPending}
+              disabledReason={(action) => getActionDisabledReason(action, contextMenuPlayer.userId)}
+              onAction={(action) => handleActionIntent(action, contextMenuPlayer.userId)}
+              onClose={() => setActionContextMenu(null)}
+            />
+          ) : null}
+
+          {kickDialog && kickDialogPlayer ? (
+            <KickDialog
+              player={kickDialogPlayer}
+              custom={kickDialog.custom}
+              pending={actionSubmitting}
+              onCancel={() => !actionSubmitting && setKickDialog(null)}
+              onConfirm={confirmKick}
+            />
+          ) : null}
+
+          {busDialog && busDialogPlayer ? (
+            <BusSpawnDialog
+              player={busDialogPlayer}
+              catalog={dispatch.busCatalog || []}
+              pending={actionSubmitting}
+              forceReplaceConfirmation={busDialog.forceReplace}
+              onCancel={() => !actionSubmitting && setBusDialog(null)}
+              onSpawn={spawnBusForPlayer}
+            />
+          ) : null}
         </>
       }
       onOpenSettings={() => setSettingsOpen(true)}
@@ -813,6 +1082,7 @@ export function DispatchWorkspace({
           disabled={stale}
           onAssign={assignRoute}
           onOpenPlayer={openPlayerFromRoutes}
+          onPlayerContextMenu={openPlayerContextMenu}
         />
       ) : (
       <LiveMap
@@ -833,6 +1103,9 @@ export function DispatchWorkspace({
           selectPlayer(next);
           setPanelMode("player");
         }}
+        onPlayerContextMenu={({ userId, clientX, clientY }) =>
+          openPlayerContextMenu({ clientX, clientY, preventDefault: () => undefined }, userId)
+        }
         onSelectStop={(stopName) => {
           selectStop(stopName, false);
           if (stopName) setPanelMode("stops");

@@ -1,5 +1,6 @@
 import { BusFront, Check, ChevronDown, Clock3, Route, RotateCcw, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import type { MouseEvent } from "react";
 import type { Player } from "../dashboard";
 import { buildRouteProgressFromLiveData } from "../routeProgress/routeProgress";
 import type {
@@ -20,6 +21,7 @@ type RouteAssignmentWorkspaceProps = {
   disabled?: boolean;
   onAssign: (userId: number, routeCode: string) => Promise<ShiftRouteAssignment>;
   onOpenPlayer: (userId: number) => void;
+  onPlayerContextMenu?: (event: MouseEvent<HTMLElement>, userId: number) => void;
 };
 
 type AssignmentGroup = "needs" | "waiting" | "active";
@@ -154,6 +156,7 @@ export default function RouteAssignmentWorkspace({
   disabled = false,
   onAssign,
   onOpenPlayer,
+  onPlayerContextMenu,
 }: RouteAssignmentWorkspaceProps) {
   const [selections, setSelections] = useState<Record<number, string>>({});
   const [openPickerId, setOpenPickerId] = useState<number | null>(null);
@@ -281,7 +284,11 @@ export default function RouteAssignmentWorkspace({
                   const needsConfirmation = active && selectedRoute !== currentRoute;
 
                   return (
-                    <article className="route-assignment-row" key={userId}>
+                    <article
+                      className="route-assignment-row"
+                      key={userId}
+                      onContextMenu={(event) => onPlayerContextMenu?.(event, userId)}
+                    >
                       <button className="route-assignment-row__identity" type="button" onClick={() => onOpenPlayer(userId)}>
                         <Avatar src={avatarUrl(userId)} alt="" className="route-assignment-row__avatar" />
                         <span>

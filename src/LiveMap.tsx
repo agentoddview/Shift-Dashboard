@@ -68,6 +68,7 @@ export type LiveMapProps = {
   selectedRouteRun?: RouteRunDetail | null;
   stopOverlayContext?: StopOverlayContext | null;
   onSelectPlayer?: (value: number | null | ((prev: number | null) => number | null)) => void;
+  onPlayerContextMenu?: (context: { userId: number; clientX: number; clientY: number }) => void;
   onSelectStop?: (stopName: string | null) => void;
   isFullscreen?: boolean;
   onToggleFullscreen?: () => void;
@@ -113,6 +114,7 @@ const LiveMap: React.FC<LiveMapProps> = ({
   selectedRouteRun = null,
   stopOverlayContext = null,
   onSelectPlayer,
+  onPlayerContextMenu,
   onSelectStop,
   isFullscreen = false,
   onToggleFullscreen,
@@ -313,6 +315,7 @@ const LiveMap: React.FC<LiveMapProps> = ({
           selectedRouteRun={selectedRouteRun}
           stopOverlayContext={stopOverlayContext}
           onSelectUserId={handleSelectUserId}
+          onPlayerContextMenu={onPlayerContextMenu}
           onSelectStopName={handleSelectStopName}
           followSelected={followSelected}
           centerOnUserRequest={centerOnPlayerRequest}

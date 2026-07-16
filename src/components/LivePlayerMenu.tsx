@@ -23,6 +23,7 @@ export type LivePlayerMenuProps = {
   onBackToCurrentRun?: () => void;
   onViewRoute?: () => void;
   onClose?: () => void;
+  onPlayerContextMenu?: (event: React.MouseEvent<HTMLElement>, userId: number) => void;
 };
 
 const hasValue = (value: string | null | undefined) => typeof value === "string" && value.trim().length > 0;
@@ -72,6 +73,7 @@ export const LivePlayerMenu: React.FC<LivePlayerMenuProps> = ({
   onBackToCurrentRun,
   onViewRoute,
   onClose,
+  onPlayerContextMenu,
 }) => {
   const { theme } = useTheme();
   const {
@@ -147,7 +149,15 @@ export const LivePlayerMenu: React.FC<LivePlayerMenuProps> = ({
     theme === "light" ? "live-player-menu live-player-menu--light" : "live-player-menu live-player-menu--dark";
 
   return (
-    <section className={rootClassName} aria-label="Live Player Menu">
+    <section
+      className={rootClassName}
+      aria-label="Live Player Menu"
+      onContextMenu={
+        player && onPlayerContextMenu
+          ? (event) => onPlayerContextMenu(event, player.userId)
+          : undefined
+      }
+    >
       <header className="live-player-menu__header">
         <div>
           <p className="live-player-menu__eyebrow">Selection</p>

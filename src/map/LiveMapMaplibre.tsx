@@ -80,6 +80,7 @@ export type LiveMapMaplibreProps = {
   selectedRouteRun?: RouteRunDetail | null;
   stopOverlayContext?: StopOverlayContext | null;
   onSelectUserId: (userId: number | null) => void;
+  onPlayerContextMenu?: (context: { userId: number; clientX: number; clientY: number }) => void;
   onSelectStopName?: (stopName: string | null) => void;
   followSelected?: boolean;
   centerOnUserRequest?: { userId: number; nonce: number } | null;
@@ -648,6 +649,7 @@ const LiveMapMaplibre: React.FC<LiveMapMaplibreProps> = ({
   selectedRouteRun = null,
   stopOverlayContext = null,
   onSelectUserId,
+  onPlayerContextMenu,
   onSelectStopName,
   followSelected = false,
   centerOnUserRequest = null,
@@ -692,6 +694,7 @@ const LiveMapMaplibre: React.FC<LiveMapMaplibreProps> = ({
   const hasUserInteractedRef = useRef(false);
   const selectedUserIdRef = useRef<number | null>(selectedUserId);
   const onSelectUserIdRef = useRef(onSelectUserId);
+  const onPlayerContextMenuRef = useRef(onPlayerContextMenu);
   const onSelectStopNameRef = useRef(onSelectStopName);
   const showStopsRef = useRef(showStops);
   const hoverRef = useRef<HoverState | null>(null);
@@ -958,6 +961,10 @@ const LiveMapMaplibre: React.FC<LiveMapMaplibreProps> = ({
   useEffect(() => {
     onSelectUserIdRef.current = onSelectUserId;
   }, [onSelectUserId]);
+
+  useEffect(() => {
+    onPlayerContextMenuRef.current = onPlayerContextMenu;
+  }, [onPlayerContextMenu]);
 
   useEffect(() => {
     onSelectStopNameRef.current = onSelectStopName;
@@ -3481,6 +3488,21 @@ const LiveMapMaplibre: React.FC<LiveMapMaplibreProps> = ({
       onSelectUserIdRef.current(current === userId ? null : userId);
     };
 
+    const handleDotContextMenu = (event: MapLayerMouseEvent) => {
+      const feature = event.features?.[0];
+      if (!feature) return;
+      const rawId = feature.properties?.userId;
+      const userId = typeof rawId === "number" ? rawId : Number(rawId);
+      if (!Number.isFinite(userId)) return;
+      event.preventDefault();
+      const original = event.originalEvent;
+      onPlayerContextMenuRef.current?.({
+        userId,
+        clientX: original.clientX,
+        clientY: original.clientY,
+      });
+    };
+
     const handleStopClick = (event: MapLayerMouseEvent) => {
       const feature = event.features?.[0];
       if (!feature) return;
@@ -3741,6 +3763,7 @@ const LiveMapMaplibre: React.FC<LiveMapMaplibreProps> = ({
       map.off("mousemove", "players-dots", handleMove);
       map.off("mouseleave", "players-dots", handleLeave);
       map.off("click", "players-dots", handleDotClick);
+      map.off("contextmenu", "players-dots", handleDotContextMenu);
       map.off("mouseenter", STOPS_LAYER_ID, handleStopEnter);
       map.off("mousemove", STOPS_LAYER_ID, handleStopMove);
       map.off("mouseleave", STOPS_LAYER_ID, handleStopLeave);
@@ -3749,6 +3772,7 @@ const LiveMapMaplibre: React.FC<LiveMapMaplibreProps> = ({
       map.on("mousemove", "players-dots", handleMove);
       map.on("mouseleave", "players-dots", handleLeave);
       map.on("click", "players-dots", handleDotClick);
+      map.on("contextmenu", "players-dots", handleDotContextMenu);
       map.on("mouseenter", STOPS_LAYER_ID, handleStopEnter);
       map.on("mousemove", STOPS_LAYER_ID, handleStopMove);
       map.on("mouseleave", STOPS_LAYER_ID, handleStopLeave);
@@ -3798,6 +3822,7 @@ const LiveMapMaplibre: React.FC<LiveMapMaplibreProps> = ({
       map.off("mousemove", "players-dots", handleMove);
       map.off("mouseleave", "players-dots", handleLeave);
       map.off("click", "players-dots", handleDotClick);
+      map.off("contextmenu", "players-dots", handleDotContextMenu);
       map.off("mouseenter", STOPS_LAYER_ID, handleStopEnter);
       map.off("mousemove", STOPS_LAYER_ID, handleStopMove);
       map.off("mouseleave", STOPS_LAYER_ID, handleStopLeave);

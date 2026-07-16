@@ -17,6 +17,7 @@ type PlayerRowProps = {
   compact?: boolean;
   hideCurrentStop?: boolean;
   summaryOnly?: boolean;
+  onContextMenu?: (event: React.MouseEvent<HTMLElement>) => void;
 };
 
 const PlayerRow: React.FC<PlayerRowProps> = ({
@@ -29,6 +30,7 @@ const PlayerRow: React.FC<PlayerRowProps> = ({
   compact = false,
   hideCurrentStop = false,
   summaryOnly = false,
+  onContextMenu,
 }) => {
   const { color: highlightColor, icon: roleIcon } = getStaffHighlight(player.rank);
   const nameColor =
@@ -84,6 +86,7 @@ const PlayerRow: React.FC<PlayerRowProps> = ({
         className={`player-row player-row--summary ${compact ? "player-row--summary-compact" : ""} ${selected ? "player-row--selected" : ""}`}
         data-userid={player.userId}
         onClick={onSelect}
+        onContextMenu={onContextMenu}
         role={onSelect ? "button" : undefined}
         tabIndex={onSelect ? 0 : undefined}
         onKeyDown={
@@ -212,6 +215,7 @@ const PlayerRow: React.FC<PlayerRowProps> = ({
           className={`player-row player-row--compact ${selected ? "player-row--selected" : ""}`}
           data-userid={player.userId}
           onClick={onSelect}
+          onContextMenu={onContextMenu}
           role="button"
           tabIndex={0}
           onKeyDown={(event) => {
@@ -230,6 +234,7 @@ const PlayerRow: React.FC<PlayerRowProps> = ({
       <div
         className={`player-row player-row--compact ${selected ? "player-row--selected" : ""}`}
         data-userid={player.userId}
+        onContextMenu={onContextMenu}
       >
         {compactContent}
       </div>
@@ -241,6 +246,7 @@ const PlayerRow: React.FC<PlayerRowProps> = ({
       className={`player-row ${selected ? "player-row--selected" : ""}`}
       data-userid={player.userId}
       onClick={onSelect}
+      onContextMenu={onContextMenu}
       role={onSelect ? "button" : undefined}
       tabIndex={onSelect ? 0 : undefined}
       onKeyDown={

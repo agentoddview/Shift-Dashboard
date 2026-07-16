@@ -1,4 +1,4 @@
-const busImageModules = import.meta.glob("../assets/busses/*.png", {
+const busImageModules = import.meta.glob("../assets/busses/*.{png,jpg,jpeg}", {
   eager: true,
   import: "default",
 }) as Record<string, string>;
@@ -24,7 +24,7 @@ const buildImageLookup = () => {
   for (const [filePath, src] of Object.entries(busImageModules)) {
     const fileName = filePath.split("/").pop();
     if (!fileName) continue;
-    const stem = fileName.replace(/\.png$/i, "");
+    const stem = fileName.replace(/\.(?:png|jpe?g)$/i, "");
     const normalized = normalizeBusKey(stem);
     if (!normalized) continue;
     if (!byNormalized.has(normalized)) {

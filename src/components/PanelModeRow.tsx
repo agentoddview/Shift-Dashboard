@@ -1,7 +1,7 @@
 import React from "react";
-import { Bus, LayoutList, Route, Search, UserRound } from "lucide-react";
+import { Bus, LayoutList, Route, Search, ShieldCheck, UserRound } from "lucide-react";
 
-export type PanelMode = "servers" | "player" | "stops" | "buses" | "route";
+export type PanelMode = "servers" | "player" | "stops" | "buses" | "route" | "actions";
 
 type PanelModeRowProps = {
   mode: PanelMode;
@@ -57,6 +57,15 @@ const PanelModeRow: React.FC<PanelModeRowProps> = ({ mode, setMode }) => {
           aria-label="Stop Select"
         >
           <Search size={16} />
+        </button>
+        <button
+          type="button"
+          className={`panel-mode-row__icon-btn ${mode === "actions" ? "panel-mode-row__icon-btn--active" : ""}`}
+          onClick={() => setMode("actions")}
+          title="Supervisor Actions"
+          aria-label="Supervisor Actions"
+        >
+          <ShieldCheck size={16} />
         </button>
       </div>
     </div>

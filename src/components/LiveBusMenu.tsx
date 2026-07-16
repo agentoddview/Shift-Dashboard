@@ -11,6 +11,7 @@ export type LiveBusMenuProps = {
   buses?: ShiftBusPresence[];
   onSelectPlayer: (userId: number, serverId: string) => void;
   serverLabel?: string;
+  onPlayerContextMenu?: (event: React.MouseEvent<HTMLElement>, userId: number) => void;
 };
 
 type BusEntry = {
@@ -108,6 +109,7 @@ export const LiveBusMenu: React.FC<LiveBusMenuProps> = ({
   buses = [],
   onSelectPlayer,
   serverLabel = "Lower Mystic",
+  onPlayerContextMenu,
 }) => {
   const { theme } = useTheme();
   const groups = useMemo(() => buildBusEntries(servers, buses, serverLabel), [buses, serverLabel, servers]);
@@ -147,6 +149,9 @@ export const LiveBusMenu: React.FC<LiveBusMenuProps> = ({
                     disabled={entry.userId <= 0}
                     onClick={() => {
                       if (entry.userId > 0) onSelectPlayer(entry.userId, entry.serverId);
+                    }}
+                    onContextMenu={(event) => {
+                      if (entry.userId > 0) onPlayerContextMenu?.(event, entry.userId);
                     }}
                     title={`${entry.displayName} — ${entry.prettyBus}`}
                   >

@@ -236,6 +236,69 @@ export type ShiftDispatchServer = ShiftServerState & {
   heartbeatAgeSeconds?: number | null;
 };
 
+export type ShiftBusCatalogVariant = {
+  variantName: string;
+  displayName: string;
+  modelName: string;
+  previewKey: string;
+};
+
+export type ShiftBusCatalogVehicle = {
+  vehicleName: string;
+  displayName: string;
+  variantCount: number;
+  variants: ShiftBusCatalogVariant[];
+};
+
+export type ShiftPlayerActionName =
+  | "teleport_self_to_player"
+  | "bring_player_to_self"
+  | "spawn_bus"
+  | "set_team"
+  | "kick";
+
+export type ShiftPlayerActionStatus = ShiftRouteAssignmentStatus;
+
+export type ShiftPlayerActionCommand = {
+  batchId: string;
+  action: ShiftPlayerActionName;
+  status: ShiftPlayerActionStatus;
+  targetRobloxUserId: number;
+  targetUsername?: string | null;
+  actor?: {
+    userId?: number | string | null;
+    robloxUserId?: number | string | null;
+    discordUserId?: string | null;
+    username?: string | null;
+  } | null;
+  reason?: string | null;
+  team?: "Bus Operator" | "Passenger" | "Transit Police" | null;
+  vehicle?: {
+    vehicleName: string | null;
+    variantName: string | null;
+    modelName: string | null;
+    replaceExisting: boolean;
+  } | null;
+  issuedAt?: string | null;
+  expiresAt?: string | null;
+  acknowledgedAt?: string | null;
+  resultCode?: string | null;
+  resultMessage?: string | null;
+  error?: string | null;
+};
+
+export type ShiftPlayerActionRequest =
+  | { action: "teleport_self_to_player" }
+  | { action: "bring_player_to_self" }
+  | {
+      action: "spawn_bus";
+      vehicleName: string;
+      variantName: string;
+      replaceExisting: boolean;
+    }
+  | { action: "set_team"; team: "Bus Operator" | "Passenger" | "Transit Police" }
+  | { action: "kick"; reason?: string };
+
 export type ShiftDispatchState = {
   availability: ShiftDispatchAvailability;
   shift: CurrentShift | null;
@@ -254,6 +317,12 @@ export type ShiftDispatchState = {
   lastUpdatedAt?: string | null;
   hubDeepLink?: string | null;
   routeAssignments?: ShiftRouteAssignment[];
+  actionContext?: {
+    actorRobloxUserId: number | null;
+    actorPresent: boolean;
+    teams: Array<"Bus Operator" | "Passenger" | "Transit Police">;
+  };
+  busCatalog?: ShiftBusCatalogVehicle[];
 };
 
 export type ShiftDispatchEvent = {
@@ -501,6 +570,28 @@ export async function assignShiftDispatchRoute(
       method: "POST",
       body: { routeCode },
     },
+  );
+}
+
+export async function getShiftPlayerActions(
+  id: string,
+  robloxUserId: number,
+  limit = 20,
+) {
+  const params = new URLSearchParams({ limit: String(Math.min(50, Math.max(1, limit))) });
+  return fetchShiftJson<{ actions: ShiftPlayerActionCommand[] }>(
+    `/shifts/${encodeURIComponent(id)}/dispatch/players/${encodeURIComponent(robloxUserId)}/actions?${params.toString()}`,
+  );
+}
+
+export async function runShiftPlayerAction(
+  id: string,
+  robloxUserId: number,
+  body: ShiftPlayerActionRequest,
+) {
+  return fetchShiftJson<{ actionCommand: ShiftPlayerActionCommand }>(
+    `/shifts/${encodeURIComponent(id)}/dispatch/players/${encodeURIComponent(robloxUserId)}/actions`,
+    { method: "POST", body },
   );
 }
 

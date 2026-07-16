@@ -21,6 +21,7 @@ type StopSelectMenuProps = {
   players: Player[];
   onSelectStop: (stopName: string | null, options?: { centerMap?: boolean }) => void;
   onSelectBus: (selection: StopSelectBusSelection) => void;
+  onPlayerContextMenu?: (event: React.MouseEvent<HTMLElement>, userId: number) => void;
 };
 
 type DistanceKind = "known" | "unknown";
@@ -97,6 +98,7 @@ const StopSelectMenu: React.FC<StopSelectMenuProps> = ({
   players,
   onSelectStop,
   onSelectBus,
+  onPlayerContextMenu,
 }) => {
   const [query, setQuery] = useState(selectedStopName ?? "");
   const [debouncedQuery, setDebouncedQuery] = useState("");
@@ -469,6 +471,7 @@ const StopSelectMenu: React.FC<StopSelectMenuProps> = ({
                               serverId,
                             })
                           }
+                          onContextMenu={(event) => onPlayerContextMenu?.(event, bus.player.userId)}
                         >
                           <span className="stop-select__bus-name">
                             {(bus.player.displayName || bus.player.username).trim()}
@@ -496,6 +499,7 @@ const StopSelectMenu: React.FC<StopSelectMenuProps> = ({
                                 serverId,
                               })
                             }
+                            onContextMenu={(event) => onPlayerContextMenu?.(event, bus.player.userId)}
                             title={bus.unknownReason ?? "Unknown distance"}
                           >
                             <span className="stop-select__bus-name">
@@ -523,6 +527,7 @@ const StopSelectMenu: React.FC<StopSelectMenuProps> = ({
                                 serverId,
                               })
                             }
+                            onContextMenu={(event) => onPlayerContextMenu?.(event, bus.player.userId)}
                           >
                             <span className="stop-select__bus-name">
                               {(bus.player.displayName || bus.player.username).trim()}
