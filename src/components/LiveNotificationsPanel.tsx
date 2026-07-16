@@ -74,7 +74,7 @@ const describeEvent = (event: ShiftDispatchEvent) => {
 
 const LiveNotificationsPanel: React.FC<LiveNotificationsPanelProps> = ({
   serverId,
-  serverLabel = "Lower Mystic Shift Server",
+  serverLabel = "Lower Mystic",
   events,
   error,
   visible,

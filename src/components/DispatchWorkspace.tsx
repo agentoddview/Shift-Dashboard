@@ -1,4 +1,4 @@
-import { ChevronLeft, LocateFixed, ShieldCheck, X } from "lucide-react";
+import { ChevronLeft, LocateFixed, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { resolveCurrentRunSelection } from "../api/routeRuns";
 import type { AccountUser } from "../auth";
@@ -8,10 +8,8 @@ import { useRouteRun } from "../hooks/useRouteRun";
 import LiveMap, { type StopOverlayContext } from "../LiveMap";
 import { getFallbackOrderedStopsForRoute, normalizeStopNameKey } from "../map/routeStopOrdering";
 import {
-  endShift,
   getShiftDispatch,
   getShiftDispatchEvents,
-  setShiftDispatchBanner,
   shiftsConfig,
   ShiftApiError,
   type ShiftDispatchEvent,
@@ -44,10 +42,9 @@ type DispatchWorkspaceProps = {
   onAuthRequired: () => void;
   onAccountSettings: () => void;
   onLogout: () => Promise<void> | void;
-  onShiftEnded: () => Promise<void> | void;
 };
 
-const SERVER_LABEL = "Lower Mystic Shift Server";
+const SERVER_LABEL = "Lower Mystic";
 const CATEGORY_KEYS: DispatchNotificationCategory[] = [
   "joins",
   "leaves",
@@ -131,6 +128,7 @@ function normalizePlayer(player: ShiftPlayerPresence): Player {
   const position = player.position || {};
   const route = inferRouteData(player);
   const username = player.username?.trim() || "Unknown player";
+  const reporterStatus = player.status?.trim() || "";
   return {
     userId: toNumber(player.robloxUserId) || 0,
     username,
@@ -152,9 +150,9 @@ function normalizePlayer(player: ShiftPlayerPresence): Player {
     stopsServed: toNumber(player.stopsServed),
     freedriveEnabled: player.freedriveEnabled ?? null,
     cash: toNumber(player.cash),
-    // An absent telemetry status is unknown, not an explicit off-duty state.
-    // Keep it empty so Stop Select still includes an otherwise valid live bus.
-    status: player.status?.trim() || "",
+    // The shift reporter's "present" value is roster presence, not a duty state.
+    // Keep production Stop Select semantics by exposing it as unknown service status.
+    status: reporterStatus.toLowerCase() === "present" ? "" : reporterStatus,
     joinedAt: player.joinedAt || "",
     position: {
       worldX: toNumber(position.worldX ?? position.x),
@@ -237,90 +235,6 @@ export function DispatcherAccessPage({
   );
 }
 
-function ServerToolsModal({
-  shiftId,
-  onClose,
-  onEnded,
-}: {
-  shiftId: string;
-  onClose: () => void;
-  onEnded: () => Promise<void> | void;
-}) {
-  const [message, setMessage] = useState("");
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState<"banner" | "clear" | "end" | null>(null);
-
-  async function updateBanner(clear = false) {
-    setPending(clear ? "clear" : "banner");
-    setError(null);
-    setNotice(null);
-    try {
-      await setShiftDispatchBanner(shiftId, clear ? "" : message.trim());
-      setNotice(clear ? "Server banner cleared." : "Server banner queued for Lower Mystic.");
-      if (clear) setMessage("");
-    } catch (nextError) {
-      setError(nextError instanceof Error ? nextError.message : "Banner command failed.");
-    } finally {
-      setPending(null);
-    }
-  }
-
-  async function handleEndShift() {
-    if (!window.confirm("End the active shift? Hub routing will close and the Shift Over announcement will be queued.")) return;
-    setPending("end");
-    setError(null);
-    try {
-      await endShift(shiftId);
-      await onEnded();
-      onClose();
-    } catch (nextError) {
-      setError(nextError instanceof Error ? nextError.message : "The shift could not be ended.");
-      setPending(null);
-    }
-  }
-
-  return (
-    <div className="dispatch-dialog-backdrop" role="dialog" aria-modal="true" aria-label="Shift server tools">
-      <section className="dispatch-tools-dialog">
-        <button type="button" className="dispatch-dialog-close" onClick={onClose} aria-label="Close tools">
-          <X size={18} />
-        </button>
-        <p className="eyebrow">{SERVER_LABEL}</p>
-        <h2>Server tools</h2>
-        <label className="dispatch-tools-dialog__field">
-          <span>Server banner</span>
-          <textarea
-            value={message}
-            maxLength={500}
-            onChange={(event) => setMessage(event.target.value)}
-            placeholder="Message shown to everyone in the shift server"
-          />
-        </label>
-        <div className="dispatch-tools-dialog__actions">
-          <button type="button" disabled={!message.trim() || Boolean(pending)} onClick={() => void updateBanner(false)}>
-            {pending === "banner" ? "Sending…" : "Update banner"}
-          </button>
-          <button type="button" disabled={Boolean(pending)} onClick={() => void updateBanner(true)}>
-            {pending === "clear" ? "Clearing…" : "Clear banner"}
-          </button>
-        </div>
-        <div className="dispatch-tools-dialog__danger">
-          <span>
-            <strong>End active shift</strong>
-            <small>Close Hub routing and queue the existing Shift Over announcement.</small>
-          </span>
-          <button type="button" disabled={Boolean(pending)} onClick={() => void handleEndShift()}>
-            {pending === "end" ? "Ending…" : "End shift"}
-          </button>
-        </div>
-        {notice ? <p className="dispatch-tools-dialog__notice">{notice}</p> : null}
-        {error ? <p className="dispatch-tools-dialog__error">{error}</p> : null}
-      </section>
-    </div>
-  );
-}
-
 export function DispatchWorkspace({
   user,
   theme,
@@ -330,7 +244,6 @@ export function DispatchWorkspace({
   onAuthRequired,
   onAccountSettings,
   onLogout,
-  onShiftEnded,
 }: DispatchWorkspaceProps) {
   const [dispatch, setDispatch] = useState<ShiftDispatchState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -344,10 +257,8 @@ export function DispatchWorkspace({
   const [selectedRouteRunId, setSelectedRouteRunId] = useState<string | null>(null);
   const [centerPlayerNonce, setCenterPlayerNonce] = useState(0);
   const [centerStopNonce, setCenterStopNonce] = useState(0);
-  const [resetViewNonce, setResetViewNonce] = useState(0);
   const [isMapFullscreen, setIsMapFullscreen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [toolsOpen, setToolsOpen] = useState(false);
   const [compactLists, setCompactLists] = useState(() => readStoredBoolean(STORAGE.compact, false));
   const [notificationsVisible, setNotificationsVisible] = useState(() =>
     readStoredBoolean(STORAGE.notifications, true),
@@ -398,7 +309,6 @@ export function DispatchWorkspace({
   useEffect(() => {
     if (error || (dispatch && dispatch.availability !== "online")) {
       setSettingsOpen(false);
-      setToolsOpen(false);
     }
   }, [dispatch, error]);
 
@@ -632,28 +542,16 @@ export function DispatchWorkspace({
 
   const selectStop = useCallback((stopName: string | null, center = true) => {
     setSelectedStopName(stopName);
-    setSelectionKind(stopName ? "stop" : selectedPlayerId ? "player" : null);
-    if (center && stopName) setCenterStopNonce((value) => value + 1);
+    if (stopName) {
+      setSelectedPlayerId(null);
+      setActiveRouteRunId(null);
+      setSelectedRouteRunId(null);
+      setSelectionKind("stop");
+      if (center) setCenterStopNonce((value) => value + 1);
+      return;
+    }
+    setSelectionKind(selectedPlayerId ? "player" : null);
   }, [selectedPlayerId]);
-
-  const handleShiftEnded = useCallback(async () => {
-    setDispatch((current) =>
-      current
-        ? {
-            ...current,
-            availability: "no_shift",
-            shift: null,
-            server: null,
-            players: [],
-            buses: [],
-            counts: { players: 0, buses: 0 },
-            lastUpdatedAt: null,
-          }
-        : current,
-    );
-    setToolsOpen(false);
-    await onShiftEnded();
-  }, [onShiftEnded]);
 
   if (accessDenied) {
     return <DispatcherAccessPage accountComplete onBack={onBack} onLogin={onAuthRequired} />;
@@ -724,28 +622,6 @@ export function DispatchWorkspace({
                 <h3>{SERVER_LABEL}</h3>
                 <p className="muted small">Updated {formatRelativeTime(dispatch.lastUpdatedAt)}</p>
               </div>
-              <div className="server-actions">
-                <button
-                  type="button"
-                  className="view-map"
-                  onClick={() => {
-                    setPanelMode("servers");
-                    setResetViewNonce((value) => value + 1);
-                  }}
-                >
-                  View
-                </button>
-                <button type="button" className="view-map" onClick={() => setToolsOpen(true)}>
-                  Tools
-                </button>
-                {dispatch.hubDeepLink ? (
-                  <a className="join-button" href={dispatch.hubDeepLink}>
-                    Join
-                  </a>
-                ) : (
-                  <span className="muted small">Join unavailable</span>
-                )}
-              </div>
             </div>
             <div className="player-list">
               {normalizedPlayers.length > 0 ? (
@@ -757,6 +633,7 @@ export function DispatchWorkspace({
                     selected={selectedPlayerId === player.userId}
                     compact={compactLists}
                     hideCurrentStop
+                    summaryOnly
                     onSelect={() => selectPlayer(player.userId)}
                     onUsernameClick={() => {
                       selectPlayer(player.userId);
@@ -775,7 +652,6 @@ export function DispatchWorkspace({
           player={selectedPlayer}
           shiftId={routeRunShiftId}
           serverId={serverKey}
-          serverLabel={SERVER_LABEL}
           avatarUrl={selectedPlayer ? avatarMap[selectedPlayer.userId] || null : null}
           selectedRouteRunId={selectedRouteRunId}
           showBackToCurrentRun={showBackToCurrentRun}
@@ -861,7 +737,6 @@ export function DispatchWorkspace({
       panelModeRow={<PanelModeRow mode={panelMode} setMode={setPanelMode} />}
       topRightStats={{
         playersOnline: stale ? "—" : dispatch.counts.players,
-        shiftServer: stale ? "Stale" : "Online",
         lastUpdated: error ? "Error" : formatRelativeTime(dispatch.lastUpdatedAt),
       }}
       drawerTitle={drawerTitle}
@@ -902,13 +777,6 @@ export function DispatchWorkspace({
               }}
             />
           ) : null}
-          {toolsOpen && dispatch.shift ? (
-            <ServerToolsModal
-              shiftId={dispatch.shift.id}
-              onClose={() => setToolsOpen(false)}
-              onEnded={handleShiftEnded}
-            />
-          ) : null}
         </>
       }
       onOpenSettings={() => setSettingsOpen(true)}
@@ -942,7 +810,6 @@ export function DispatchWorkspace({
         followSelected
         centerOnPlayerRequest={selectedPlayerId ? { userId: selectedPlayerId, nonce: centerPlayerNonce } : null}
         centerOnStopRequest={selectedStopName ? { stopName: selectedStopName, nonce: centerStopNonce } : null}
-        resetViewRequest={resetViewNonce}
         isFullscreen={isMapFullscreen}
         onToggleFullscreen={() => setIsMapFullscreen((value) => !value)}
         onExitFullscreen={() => setIsMapFullscreen(false)}

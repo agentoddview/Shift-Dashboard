@@ -3842,19 +3842,6 @@ const LiveMapMaplibre: React.FC<LiveMapMaplibreProps> = ({
   ]);
 
   const hoverPlayer = hoverState ? playerById.get(hoverState.userId) : null;
-  const milesDisplay = typeof hoverPlayer?.miles === "number" ? hoverPlayer.miles.toFixed(2) : "N/A";
-  const speedSource =
-    typeof hoverPlayer?.speed === "number"
-      ? hoverPlayer.speed
-      : typeof hoverPlayer?.speedMph === "number"
-        ? hoverPlayer.speedMph
-        : null;
-  const speedDisplay = speedSource === null ? null : `${Math.round(speedSource)} mph`;
-  const busDisplay =
-    typeof hoverPlayer?.bus === "string" && hoverPlayer.bus.trim().length > 0
-      ? hoverPlayer.bus.trim()
-      : null;
-  const nextStopDisplay = trimToNull(hoverPlayer?.nextStop) ?? "N/A";
 
   const wrapperClassName = className ? `live-map-root ${className}` : "live-map-root";
 
@@ -3892,27 +3879,6 @@ const LiveMapMaplibre: React.FC<LiveMapMaplibreProps> = ({
             <div className="tooltip-row">
               <span className="username-link">{hoverPlayer.name}</span>
               <span className="muted small">{hoverPlayer.displayName}</span>
-            </div>
-            <div className="tooltip-row">
-              <span className="pill">{hoverPlayer.role || hoverPlayer.team || "N/A"}</span>
-              <span className="pill">{hoverPlayer.rank ?? "N/A"}</span>
-            </div>
-            <div className="tooltip-row">
-              <span className="pill">Vehicle {hoverPlayer.vehicle ?? "N/A"}</span>
-              <span className="pill">Bus {busDisplay ?? "N/A"}</span>
-              <span className="pill">Speed {speedDisplay ?? "N/A"}</span>
-              <span className="pill">Miles {milesDisplay}</span>
-              <span className="pill">Cash {hoverPlayer.cash ?? "N/A"}</span>
-            </div>
-            <div className="tooltip-row">
-              <span className="pill">Route {hoverPlayer.routeCode || "N/A"}</span>
-              <span className="pill">Stop {hoverPlayer.currentStopCode || "N/A"}</span>
-              <span className="pill">Next stop {nextStopDisplay}</span>
-              <span className="pill">
-                {typeof hoverPlayer.freedriveEnabled === "boolean"
-                  ? hoverPlayer.freedriveEnabled ? "Freedrive" : "Service"
-                  : "Service N/A"}
-              </span>
             </div>
           </div>
         ) : null}

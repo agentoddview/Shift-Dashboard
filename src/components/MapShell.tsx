@@ -20,7 +20,6 @@ type MapShellProps = {
   panelModeRow?: React.ReactNode;
   topRightStats: {
     playersOnline: number | string;
-    shiftServer: number | string;
     lastUpdated: string;
   };
   drawerTitle?: string;
@@ -94,7 +93,7 @@ const MapShell: React.FC<MapShellProps> = ({
           <div className="page-shell__container map-shell-overlay-container">
             <div className="map-shell-header-grid">
               <div className="map-shell-top-left">
-                <MapHudTopLeft title={title} eyebrow={eyebrow} />
+                <MapHudTopLeft title={title} eyebrow={eyebrow} onBack={onBack} />
               </div>
             </div>
 
@@ -156,10 +155,6 @@ const MapShell: React.FC<MapShellProps> = ({
                   <p className="topRightStatValue">{topRightStats.playersOnline}</p>
                 </div>
                 <div className="map-shell-card topRightStatCard">
-                  <p className="muted small">Shift Server</p>
-                  <p className="topRightStatValue">{topRightStats.shiftServer}</p>
-                </div>
-                <div className="map-shell-card topRightStatCard">
                   <p className="muted small">Last Updated</p>
                   <p className="topRightStatValue">{topRightStats.lastUpdated}</p>
                 </div>
@@ -197,15 +192,6 @@ const MapShell: React.FC<MapShellProps> = ({
                           }}
                         >
                           Settings
-                        </button>
-                        <button
-                          className="account-item"
-                          onClick={() => {
-                            setMenuOpen(false);
-                            onBack();
-                          }}
-                        >
-                          Return to roles
                         </button>
                         <button
                           className="account-item"

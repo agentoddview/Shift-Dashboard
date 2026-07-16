@@ -107,7 +107,7 @@ export const LiveBusMenu: React.FC<LiveBusMenuProps> = ({
   servers,
   buses = [],
   onSelectPlayer,
-  serverLabel = "Lower Mystic Shift Server",
+  serverLabel = "Lower Mystic",
 }) => {
   const { theme } = useTheme();
   const groups = useMemo(() => buildBusEntries(servers, buses, serverLabel), [buses, serverLabel, servers]);

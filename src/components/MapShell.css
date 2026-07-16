@@ -104,6 +104,14 @@
   white-space: nowrap;
 }
 
+.hudTopLeft-tabs .hudTopLeft-back {
+  display: inline-flex;
+  width: 34px;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 0;
+}
+
 .map-shell--has-panel-mode-row {
   --header-gap-y: 12px;
 }
@@ -695,6 +703,10 @@
     border-radius: 8px;
   }
 
+  .hudTopLeft-tabs .hudTopLeft-back {
+    padding-inline: 0;
+  }
+
   /* Limit top-left overlay width so map is touchable on the right side */
   .map-shell-top-left {
     width: min(65%, 280px);
@@ -958,14 +970,6 @@
   .mapDrawer .avatar {
     width: 36px;
     height: 36px;
-  }
-
-  /* Server cards in drawer: tappable buttons */
-  .mapDrawer .server-card .view-map,
-  .mapDrawer .server-card .join-button {
-    min-height: 38px;
-    padding: 8px 12px;
-    font-size: 13px;
   }
 
   /* Fullscreen map mode: hide all overlays */

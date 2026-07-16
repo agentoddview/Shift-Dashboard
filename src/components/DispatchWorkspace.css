@@ -320,33 +320,6 @@
   font-size: 13px;
 }
 
-.dispatch-workspace .server-actions {
-  display: flex;
-  gap: 5px;
-}
-
-.dispatch-workspace .server-actions button,
-.dispatch-workspace .server-actions a {
-  display: inline-flex;
-  min-height: 28px;
-  align-items: center;
-  justify-content: center;
-  padding: 0 9px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  color: var(--text);
-  background: #14233a;
-  font-size: 10px;
-  font-weight: 700;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.dispatch-workspace .server-actions .join-button {
-  border-color: #1686ff;
-  background: #1686ff;
-}
-
 .dispatch-player-list {
   display: flex;
   max-height: calc(100vh - 285px);

@@ -15,7 +15,6 @@ export type LivePlayerMenuProps = {
   player: Player | null;
   shiftId?: string | null;
   serverId?: string | null;
-  serverLabel?: string | null;
   avatarUrl?: string | null;
   selectedRouteRunId?: string | null;
   showBackToCurrentRun?: boolean;
@@ -65,7 +64,6 @@ export const LivePlayerMenu: React.FC<LivePlayerMenuProps> = ({
   player,
   shiftId = null,
   serverId,
-  serverLabel,
   avatarUrl = null,
   selectedRouteRunId = null,
   showBackToCurrentRun = false,
@@ -219,7 +217,6 @@ export const LivePlayerMenu: React.FC<LivePlayerMenuProps> = ({
                     </div>
                   </div>
                   <div className="live-player-menu__badges">
-                    <span className="live-player-menu__badge">Server {serverLabel || serverId || "N/A"}</span>
                     <span className="live-player-menu__badge">Next: {nextStopValue}</span>
                   </div>
                 </div>

@@ -16,6 +16,7 @@ type PlayerRowProps = {
   profileLinkDisabled?: boolean;
   compact?: boolean;
   hideCurrentStop?: boolean;
+  summaryOnly?: boolean;
 };
 
 const PlayerRow: React.FC<PlayerRowProps> = ({
@@ -27,6 +28,7 @@ const PlayerRow: React.FC<PlayerRowProps> = ({
   profileLinkDisabled = false,
   compact = false,
   hideCurrentStop = false,
+  summaryOnly = false,
 }) => {
   const { color: highlightColor, icon: roleIcon } = getStaffHighlight(player.rank);
   const nameColor =
@@ -75,6 +77,71 @@ const PlayerRow: React.FC<PlayerRowProps> = ({
     vehicleDisplay === null || vehicleDisplay === undefined || vehicleDisplay === ""
       ? "No vehicle"
       : String(vehicleDisplay);
+
+  if (summaryOnly) {
+    return (
+      <div
+        className={`player-row player-row--summary ${compact ? "player-row--summary-compact" : ""} ${selected ? "player-row--selected" : ""}`}
+        data-userid={player.userId}
+        onClick={onSelect}
+        role={onSelect ? "button" : undefined}
+        tabIndex={onSelect ? 0 : undefined}
+        onKeyDown={
+          onSelect
+            ? (event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  onSelect();
+                }
+              }
+            : undefined
+        }
+      >
+        <div className="player-main player-row-summary__identity">
+          <Avatar src={avatarUrl(player.userId)} alt={`${player.username} avatar`} className="avatar" />
+          <div>
+            {profileLinkDisabled ? (
+              <span
+                className={`username-link ${selected ? "username-link--selected" : ""}`}
+                style={nameColor ? { color: nameColor } : undefined}
+              >
+                {roleIcon ? <span className="role-icon" aria-hidden="true">{roleIcon}</span> : null}
+                {player.username}
+              </span>
+            ) : (
+              <button
+                type="button"
+                className={`username-link ${selected ? "username-link--selected" : ""}`}
+                style={nameColor ? { color: nameColor } : undefined}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onUsernameClick?.();
+                }}
+              >
+                {roleIcon ? <span className="role-icon" aria-hidden="true">{roleIcon}</span> : null}
+                {player.username}
+              </button>
+            )}
+            <p className="muted small">{player.displayName}</p>
+          </div>
+        </div>
+        <div className="player-row-summary__facts" aria-label={`${player.username} route summary`}>
+          <span className="pill">
+            <small>Next Stop</small>
+            <strong title={nextStopLabel}>{nextStopLabel}</strong>
+          </span>
+          <span className="pill">
+            <small>Route</small>
+            <strong>{routeLabel}</strong>
+          </span>
+          <span className="pill">
+            <small>Bus</small>
+            <strong title={busLabel}>{busLabel}</strong>
+          </span>
+        </div>
+      </div>
+    );
+  }
 
   if (compact) {
     const compactContent = (

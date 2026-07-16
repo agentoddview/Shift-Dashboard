@@ -403,7 +403,6 @@ function ShiftDashboardApp() {
                   }}
                   onAccountSettings={handleAccountSettings}
                   onLogout={handleLogoutAndShift}
-                  onShiftEnded={() => loadShiftState(true)}
                 />
               ) : (
                 <DispatcherAccessPage

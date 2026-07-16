@@ -558,33 +558,6 @@
     gap: 12px;
   }
 
-  .server-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .view-map {
-    padding: 10px 12px;
-    background: rgba(76, 169, 255, 0.15);
-    color: var(--text);
-    font-weight: 600;
-    border-radius: 10px;
-    border: 1px solid var(--border);
-    cursor: pointer;
-  }
-
-  .join-button {
-    padding: 10px 14px;
-    background: var(--accent-blue);
-    color: #0b0f1e;
-    font-weight: 600;
-    border-radius: 10px;
-    border: none;
-    text-decoration: none;
-    box-shadow: var(--shadow);
-  }
-
   .player-list {
     display: flex;
     flex-direction: column;
@@ -706,6 +679,53 @@
     outline: 2px solid #3b82f6;
     outline-offset: -2px;
     background: radial-gradient(circle at 0 0, rgba(59,130,246,0.25), transparent 50%), var(--panel);
+  }
+
+  .player-row--summary {
+    display: grid;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .player-row-summary__identity {
+    min-width: 0;
+  }
+
+  .player-row-summary__facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .player-row-summary__facts .pill {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+  }
+
+  .player-row-summary__facts small {
+    color: var(--muted);
+    font-size: 9px;
+    letter-spacing: .02em;
+    text-transform: uppercase;
+  }
+
+  .player-row-summary__facts strong {
+    overflow: hidden;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .player-row--summary-compact {
+    gap: 7px;
+    padding: 7px;
+  }
+
+  .player-row--summary-compact .player-row-summary__facts {
+    gap: 4px;
   }
 
   .player-main {
@@ -1107,6 +1127,10 @@
       gap: 6px;
     }
 
+    .player-row--summary {
+      align-items: stretch;
+    }
+
     .player-main {
       min-width: 0;
       width: 100%;
@@ -1115,20 +1139,6 @@
     .player-tags {
       width: 100%;
       justify-content: flex-start;
-    }
-
-    .join-button {
-      min-height: 44px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .view-map {
-      min-height: 44px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
     }
 
     .account-dropdown {
