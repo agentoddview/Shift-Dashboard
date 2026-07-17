@@ -27,6 +27,8 @@ export type LiveMapPlayerRecord = {
   nextStop?: string | null;
   orderedRouteStops?: string[] | null;
   freedriveEnabled?: boolean | null;
+  conversationUnreadCount?: number;
+  conversationHasUnreadAlert?: boolean;
   cash: number | null;
   position?: {
     worldX: number | null;
@@ -249,6 +251,8 @@ const LiveMap: React.FC<LiveMapProps> = ({
         nextStop: player.nextStop ?? livePlayer.nextStop ?? null,
         orderedRouteStops,
         freedriveEnabled: player.freedriveEnabled ?? null,
+        conversationUnreadCount: player.conversationUnreadCount ?? 0,
+        conversationHasUnreadAlert: player.conversationHasUnreadAlert ?? false,
       };
     });
   }, [currentServer]);

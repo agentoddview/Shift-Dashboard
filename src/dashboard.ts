@@ -30,6 +30,8 @@ export type Player = {
   cash: number | null;
   status: string;
   joinedAt: string;
+  conversationUnreadCount?: number;
+  conversationHasUnreadAlert?: boolean;
   position?: PlayerPosition | null;
 };
 

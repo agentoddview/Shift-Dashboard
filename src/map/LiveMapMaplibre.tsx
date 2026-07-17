@@ -66,6 +66,8 @@ export type LiveMapPlayer = {
   nextStop?: string | null;
   orderedRouteStops?: string[] | null;
   freedriveEnabled?: boolean | null;
+  conversationUnreadCount?: number;
+  conversationHasUnreadAlert?: boolean;
 };
 
 export type DotSize = "small" | "medium" | "large";
@@ -111,6 +113,8 @@ type StopHoverState = {
 type PlayerFeatureProperties = {
   userId: number;
   color: string;
+  unreadCount: number;
+  hasUnreadAlert: boolean;
 };
 
 type RouteRunFeatureProperties = {
@@ -706,6 +710,7 @@ const LiveMapMaplibre: React.FC<LiveMapMaplibreProps> = ({
   const [stopHoverState, setStopHoverState] = useState<StopHoverState | null>(null);
   const [stopsBaseVersion, setStopsBaseVersion] = useState(0);
   const playerByIdRef = useRef<Map<number, LiveMapPlayer>>(new Map());
+  const unreadMarkersRef = useRef<maplibregl.Marker[]>([]);
   const featureCollectionRef = useRef<
     GeoJSON.FeatureCollection<GeoJSON.Point, PlayerFeatureProperties>
   >({
@@ -1436,7 +1441,12 @@ const LiveMapMaplibre: React.FC<LiveMapMaplibreProps> = ({
         return {
           type: "Feature",
           geometry: { type: "Point", coordinates: [lng, lat] },
-          properties: { userId: player.userId, color },
+          properties: {
+            userId: player.userId,
+            color,
+            unreadCount: Math.max(0, Number(player.conversationUnreadCount || 0)),
+            hasUnreadAlert: Boolean(player.conversationHasUnreadAlert),
+          },
         } as GeoJSON.Feature<GeoJSON.Point, PlayerFeatureProperties>;
       })
       .filter(Boolean) as GeoJSON.Feature<GeoJSON.Point, PlayerFeatureProperties>[];
@@ -1452,6 +1462,35 @@ const LiveMapMaplibre: React.FC<LiveMapMaplibreProps> = ({
       source.setData(featureCollection);
     }
   }, [featureCollection, mapReady, mapRef]);
+
+  useEffect(() => {
+    unreadMarkersRef.current.forEach((marker) => marker.remove());
+    unreadMarkersRef.current = [];
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+
+    featureCollection.features.forEach((feature) => {
+      const count = Number(feature.properties.unreadCount || 0);
+      if (count <= 0) return;
+      const element = document.createElement("span");
+      element.className = `map-player-unread-badge${feature.properties.hasUnreadAlert ? " map-player-unread-badge--alert" : ""}`;
+      element.textContent = count > 99 ? "99+" : String(count);
+      element.setAttribute("aria-hidden", "true");
+      const marker = new maplibregl.Marker({
+        element,
+        anchor: "center",
+        offset: [dotRadius + 5, -(dotRadius + 5)],
+      })
+        .setLngLat(feature.geometry.coordinates as [number, number])
+        .addTo(map);
+      unreadMarkersRef.current.push(marker);
+    });
+
+    return () => {
+      unreadMarkersRef.current.forEach((marker) => marker.remove());
+      unreadMarkersRef.current = [];
+    };
+  }, [dotRadius, featureCollection, mapReady, mapRef]);
 
   useEffect(() => {
     const base = baseStopsFeatureCollectionRef.current;

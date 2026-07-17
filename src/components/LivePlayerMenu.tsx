@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { Bus, Crosshair, MapPin, X } from "lucide-react";
+import { Bus, Crosshair, MapPin, MessagesSquare, TriangleAlert, X } from "lucide-react";
 import { shouldIncludeRunInRouteRunsList } from "../api/routeRuns";
 import type { Player } from "../dashboard";
 import { useRouteRuns } from "../hooks/useRouteRuns";
@@ -24,6 +24,9 @@ export type LivePlayerMenuProps = {
   onViewRoute?: () => void;
   onClose?: () => void;
   onPlayerContextMenu?: (event: React.MouseEvent<HTMLElement>, userId: number) => void;
+  conversationUnreadCount?: number;
+  conversationHasUnreadAlert?: boolean;
+  onOpenConversation?: () => void;
 };
 
 const hasValue = (value: string | null | undefined) => typeof value === "string" && value.trim().length > 0;
@@ -74,6 +77,9 @@ export const LivePlayerMenu: React.FC<LivePlayerMenuProps> = ({
   onViewRoute,
   onClose,
   onPlayerContextMenu,
+  conversationUnreadCount = 0,
+  conversationHasUnreadAlert = false,
+  onOpenConversation,
 }) => {
   const { theme } = useTheme();
   const {
@@ -229,6 +235,16 @@ export const LivePlayerMenu: React.FC<LivePlayerMenuProps> = ({
                   <div className="live-player-menu__badges">
                     <span className="live-player-menu__badge">Next: {nextStopValue}</span>
                   </div>
+                  {conversationUnreadCount > 0 && onOpenConversation ? (
+                    <button
+                      type="button"
+                      className={`live-player-menu__conversation-alert${conversationHasUnreadAlert ? " live-player-menu__conversation-alert--priority" : ""}`}
+                      onClick={onOpenConversation}
+                    >
+                      {conversationHasUnreadAlert ? <TriangleAlert size={14} /> : <MessagesSquare size={14} />}
+                      {conversationUnreadCount} new {conversationUnreadCount === 1 ? "message" : "messages"}
+                    </button>
+                  ) : null}
                 </div>
                 <div className="live-player-menu__progress">
                   <RouteProgressRing

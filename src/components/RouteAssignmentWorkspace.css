@@ -93,6 +93,25 @@
 
 .route-assignment-row__identity { display: flex; align-items: center; gap: 12px; padding: 6px; }
 .route-assignment-row__avatar { width: 48px; height: 48px; border-radius: 12px; object-fit: cover; }
+.route-assignment-row__avatar-wrap { position: relative; flex: 0 0 auto; }
+.route-assignment-row__message-badge {
+  position: absolute;
+  top: -5px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  padding: 0 5px;
+  border: 2px solid #0b1629;
+  border-radius: 999px;
+  background: #248cff;
+  color: #fff;
+  font-size: 9px;
+  line-height: 1;
+  box-sizing: border-box;
+}
+.route-assignment-row__message-badge--alert { background: #ef4058; }
 .route-assignment-row__identity span, .route-assignment-row__bus > span:last-child { min-width: 0; display: grid; gap: 3px; }
 .route-assignment-row__identity strong, .route-assignment-row__bus strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color 180ms ease; }
 .route-assignment-row__identity small, .route-assignment-row__bus small, .route-assignment-row__bus span span { color: var(--muted); }

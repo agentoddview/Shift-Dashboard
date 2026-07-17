@@ -1243,3 +1243,22 @@
   text-align: center;
   pointer-events: none;
 }
+.map-player-unread-badge {
+  min-width: 17px;
+  height: 17px;
+  display: grid;
+  place-items: center;
+  padding: 0 4px;
+  border: 2px solid #071224;
+  border-radius: 999px;
+  background: #248cff;
+  color: #fff;
+  font: 800 9px/1 Inter, system-ui, sans-serif;
+  box-sizing: border-box;
+  pointer-events: none;
+  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.42);
+}
+
+.map-player-unread-badge--alert {
+  background: #ef4058;
+}

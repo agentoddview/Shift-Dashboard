@@ -209,6 +209,36 @@
   font-size: 11px;
 }
 
+.live-player-menu__conversation-alert {
+  width: fit-content;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 7px 9px;
+  border: 1px solid rgba(55, 153, 255, 0.55);
+  border-radius: 8px;
+  background: rgba(28, 91, 158, 0.4);
+  color: #dcecff;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 170ms ease, background 170ms ease;
+}
+
+.live-player-menu__conversation-alert:hover,
+.live-player-menu__conversation-alert:focus-visible {
+  border-color: #70baff;
+  background: rgba(32, 111, 196, 0.52);
+  outline: none;
+}
+
+.live-player-menu__conversation-alert--priority {
+  border-color: rgba(239, 64, 88, 0.62);
+  background: rgba(111, 27, 43, 0.46);
+  color: #ffd9df;
+}
+
 .live-player-menu--light .live-player-menu__badge {
   background: rgba(255, 255, 255, 0.85);
 }

@@ -156,6 +156,7 @@ export type ShiftPlayerPresence = {
   awaitingRouteAssignment?: boolean | null;
   routeAssignmentReady?: boolean | null;
   routeAssignment?: ShiftRouteAssignment | null;
+  conversation?: ShiftConversationSummary | null;
   status?: string | null;
   position?: Record<string, number> | null;
   joinedAt?: string | null;
@@ -299,6 +300,81 @@ export type ShiftPlayerActionRequest =
   | { action: "set_team"; team: "Bus Operator" | "Passenger" | "Transit Police" }
   | { action: "kick"; reason?: string };
 
+export type ShiftConversationMessageKind = "message" | "warning" | "alert";
+export type ShiftConversationDeliveryStatus =
+  | "creating"
+  | "stored"
+  | "queued"
+  | "delivered"
+  | "failed"
+  | "expired";
+
+export type ShiftConversationMessage = {
+  id: number;
+  conversationId: number;
+  shiftId: string;
+  clientMessageId: string;
+  senderKind: "dispatcher" | "operator";
+  senderUserId?: number | null;
+  senderRobloxUserId: number;
+  senderUsername?: string | null;
+  senderDisplayName?: string | null;
+  kind: ShiftConversationMessageKind;
+  text: string;
+  replyToMessageId?: number | null;
+  replyTo?: {
+    id: number;
+    senderKind: "dispatcher" | "operator";
+    senderRobloxUserId: number;
+    senderUsername?: string | null;
+    kind: ShiftConversationMessageKind;
+    text: string;
+  } | null;
+  deliveryBatchId?: string | null;
+  deliveryStatus: ShiftConversationDeliveryStatus;
+  deliveryResultCode?: string | null;
+  deliveryError?: string | null;
+  deliveredAt?: string | null;
+  createdAt: string;
+};
+
+export type ShiftConversationSummary = {
+  id: number;
+  shiftId: string;
+  operatorRobloxUserId: number;
+  operatorUsername?: string | null;
+  operatorDisplayName?: string | null;
+  operatorOnline?: boolean;
+  unreadCount: number;
+  hasUnreadAlert: boolean;
+  lastReadMessageId?: number;
+  lastMessage?: ShiftConversationMessage | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ShiftConversationFeed = {
+  nextAfterId: number;
+  messages: ShiftConversationMessage[];
+  conversations: ShiftConversationSummary[];
+  unreadTotal: number;
+};
+
+export type ShiftConversationThread = {
+  conversation: {
+    id: number;
+    shiftId: string;
+    operatorRobloxUserId: number;
+    operatorUsername?: string | null;
+    operatorDisplayName?: string | null;
+    createdAt: string;
+    updatedAt: string;
+  } | null;
+  summary: ShiftConversationSummary | null;
+  messages: ShiftConversationMessage[];
+  hasMore: boolean;
+};
+
 export type ShiftDispatchState = {
   availability: ShiftDispatchAvailability;
   shift: CurrentShift | null;
@@ -317,9 +393,13 @@ export type ShiftDispatchState = {
   lastUpdatedAt?: string | null;
   hubDeepLink?: string | null;
   routeAssignments?: ShiftRouteAssignment[];
+  conversations?: ShiftConversationSummary[];
+  conversationUnreadTotal?: number;
   actionContext?: {
     actorRobloxUserId: number | null;
     actorPresent: boolean;
+    actorUsername?: string | null;
+    actorDisplayName?: string | null;
     teams: Array<"Bus Operator" | "Passenger" | "Transit Police">;
   };
   busCatalog?: ShiftBusCatalogVehicle[];
@@ -592,6 +672,61 @@ export async function runShiftPlayerAction(
   return fetchShiftJson<{ actionCommand: ShiftPlayerActionCommand }>(
     `/shifts/${encodeURIComponent(id)}/dispatch/players/${encodeURIComponent(robloxUserId)}/actions`,
     { method: "POST", body },
+  );
+}
+
+export async function getShiftDispatchConversations(
+  id: string,
+  options: { afterId?: number; limit?: number; seedLatest?: boolean } = {},
+) {
+  const params = new URLSearchParams({
+    afterId: String(Math.max(0, options.afterId ?? 0)),
+    limit: String(Math.min(100, Math.max(1, options.limit ?? 50))),
+  });
+  if (options.seedLatest) params.set("seedLatest", "1");
+  return fetchShiftJson<ShiftConversationFeed>(
+    `/shifts/${encodeURIComponent(id)}/dispatch/conversations?${params.toString()}`,
+  );
+}
+
+export async function getShiftPlayerConversation(
+  id: string,
+  robloxUserId: number,
+  options: { beforeId?: number; limit?: number } = {},
+) {
+  const params = new URLSearchParams({
+    limit: String(Math.min(100, Math.max(1, options.limit ?? 50))),
+  });
+  if (options.beforeId) params.set("beforeId", String(options.beforeId));
+  return fetchShiftJson<ShiftConversationThread>(
+    `/shifts/${encodeURIComponent(id)}/dispatch/players/${encodeURIComponent(robloxUserId)}/conversation?${params.toString()}`,
+  );
+}
+
+export async function sendShiftConversationMessage(
+  id: string,
+  robloxUserId: number,
+  body: {
+    clientMessageId: string;
+    kind: "message" | "warning";
+    text: string;
+    replyToMessageId?: number | null;
+  },
+) {
+  return fetchShiftJson<{ message: ShiftConversationMessage; idempotent: boolean }>(
+    `/shifts/${encodeURIComponent(id)}/dispatch/players/${encodeURIComponent(robloxUserId)}/conversation/messages`,
+    { method: "POST", body },
+  );
+}
+
+export async function markShiftConversationRead(
+  id: string,
+  robloxUserId: number,
+  throughMessageId?: number | null,
+) {
+  return fetchShiftJson<{ read: { conversationId: number; lastReadMessageId: number } | null }>(
+    `/shifts/${encodeURIComponent(id)}/dispatch/players/${encodeURIComponent(robloxUserId)}/conversation/read`,
+    { method: "POST", body: { throughMessageId: throughMessageId ?? null } },
   );
 }
 

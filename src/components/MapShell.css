@@ -147,6 +147,7 @@
 }
 
 .panel-mode-row__icon-btn {
+  position: relative;
   width: 36px;
   height: 36px;
   border-radius: 9999px;
@@ -158,6 +159,29 @@
   justify-content: center;
   cursor: pointer;
   transition: background-color 160ms ease, border-color 160ms ease, box-shadow 180ms ease;
+}
+
+.panel-mode-row__badge {
+  position: absolute;
+  top: -5px;
+  right: -6px;
+  min-width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  padding: 0 4px;
+  border: 2px solid #091426;
+  border-radius: 999px;
+  background: #248cff;
+  color: #fff;
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1;
+  box-sizing: border-box;
+}
+
+.panel-mode-row__badge--alert {
+  background: #ef4058;
 }
 
 .theme-light .panel-mode-row__icon-btn {
@@ -204,6 +228,12 @@
 .left-panel-view--actions {
   min-height: 0;
   overflow-y: auto;
+}
+
+.left-panel-view--conversations {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
 }
 
 @keyframes left-panel-enter {

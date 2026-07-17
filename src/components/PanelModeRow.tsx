@@ -1,14 +1,21 @@
 import React from "react";
-import { Bus, LayoutList, Route, Search, ShieldCheck, UserRound } from "lucide-react";
+import { Bus, LayoutList, MessagesSquare, Route, Search, ShieldCheck, UserRound } from "lucide-react";
 
-export type PanelMode = "servers" | "player" | "stops" | "buses" | "route" | "actions";
+export type PanelMode = "servers" | "player" | "stops" | "buses" | "route" | "actions" | "conversations";
 
 type PanelModeRowProps = {
   mode: PanelMode;
   setMode: (mode: PanelMode) => void;
+  conversationUnreadCount?: number;
+  hasConversationAlert?: boolean;
 };
 
-const PanelModeRow: React.FC<PanelModeRowProps> = ({ mode, setMode }) => {
+const PanelModeRow: React.FC<PanelModeRowProps> = ({
+  mode,
+  setMode,
+  conversationUnreadCount = 0,
+  hasConversationAlert = false,
+}) => {
   return (
     <div className="panel-mode-row">
       <span className="panel-mode-row__label muted small">Panels</span>
@@ -57,6 +64,20 @@ const PanelModeRow: React.FC<PanelModeRowProps> = ({ mode, setMode }) => {
           aria-label="Stop Select"
         >
           <Search size={16} />
+        </button>
+        <button
+          type="button"
+          className={`panel-mode-row__icon-btn ${mode === "conversations" ? "panel-mode-row__icon-btn--active" : ""}`}
+          onClick={() => setMode("conversations")}
+          title="Conversations"
+          aria-label={`Conversations${conversationUnreadCount ? `, ${conversationUnreadCount} unread` : ""}`}
+        >
+          <MessagesSquare size={16} />
+          {conversationUnreadCount ? (
+            <span className={`panel-mode-row__badge${hasConversationAlert ? " panel-mode-row__badge--alert" : ""}`}>
+              {conversationUnreadCount > 99 ? "99+" : conversationUnreadCount}
+            </span>
+          ) : null}
         </button>
         <button
           type="button"

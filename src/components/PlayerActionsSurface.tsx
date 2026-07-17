@@ -5,10 +5,12 @@ import {
   Clock3,
   LoaderCircle,
   LogOut,
+  MessageCircle,
   MessageSquareWarning,
   Navigation,
   ShieldCheck,
   TramFront,
+  TriangleAlert,
   UserRound,
   UserRoundCog,
   X,
@@ -35,6 +37,8 @@ import { Avatar } from "./Avatar";
 import "./PlayerActionsSurface.css";
 
 export type PlayerActionId =
+  | "message_operator"
+  | "warn_operator"
   | "teleport_self_to_player"
   | "bring_player_to_self"
   | "spawn_bus"
@@ -53,6 +57,24 @@ type ActionDefinition = {
 };
 
 export const PLAYER_ACTION_GROUPS: Array<{ label: string; actions: ActionDefinition[] }> = [
+  {
+    label: "Communication",
+    actions: [
+      {
+        id: "message_operator",
+        label: (username) => `Message ${username}`,
+        shortLabel: "Message Operator",
+        icon: MessageCircle,
+      },
+      {
+        id: "warn_operator",
+        label: (username) => `Warn ${username}`,
+        shortLabel: "Warn Operator",
+        icon: TriangleAlert,
+        destructive: true,
+      },
+    ],
+  },
   {
     label: "Movement",
     actions: [
@@ -389,6 +411,81 @@ export function KickDialog({
           >
             {pending ? <LoaderCircle className="player-action-button__spinner" size={16} /> : <LogOut size={16} />}
             Confirm kick
+          </button>
+        </footer>
+      </section>
+    </div>,
+    document.body,
+  );
+}
+
+export function OperatorMessageDialog({
+  player,
+  kind,
+  pending,
+  onCancel,
+  onSend,
+}: {
+  player: Player;
+  kind: "message" | "warning";
+  pending: boolean;
+  onCancel: () => void;
+  onSend: (text: string) => void;
+}) {
+  const [text, setText] = useState("");
+  const warning = kind === "warning";
+  const trimmed = text.trim();
+  return createPortal(
+    <div
+      className="player-action-modal"
+      role="presentation"
+      onMouseDown={(event) => event.target === event.currentTarget && onCancel()}
+    >
+      <section
+        className={`player-action-dialog${warning ? " player-action-dialog--warning" : ""}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="operator-message-title"
+      >
+        <header>
+          <span className={warning ? "player-action-dialog__danger" : "player-action-dialog__message"}>
+            {warning ? <TriangleAlert size={18} /> : <MessageCircle size={18} />}
+          </span>
+          <div>
+            <p>Communication</p>
+            <h2 id="operator-message-title">
+              {warning ? `Warn ${player.username}` : `Message ${player.username}`}
+            </h2>
+          </div>
+          <button type="button" onClick={onCancel} aria-label="Close"><X size={17} /></button>
+        </header>
+        <p className="player-action-dialog__copy">
+          {warning
+            ? "This priority warning stays on screen until the operator acknowledges or replies."
+            : "The operator can reply, and every dispatcher will see the shared conversation."}
+        </p>
+        <label className="player-action-dialog__field">
+          <span>{warning ? "Warning" : "Message"}</span>
+          <textarea
+            autoFocus
+            maxLength={600}
+            rows={5}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            placeholder={warning ? "Enter a clear priority warning…" : "Write a message to the operator…"}
+          />
+          <small>{trimmed.length}/600</small>
+        </label>
+        <footer>
+          <button type="button" className="player-action-dialog__secondary" onClick={onCancel} disabled={pending}>Cancel</button>
+          <button
+            type="button"
+            className={`player-action-dialog__confirm${warning ? " player-action-dialog__confirm--danger" : ""}`}
+            onClick={() => onSend(trimmed)}
+            disabled={pending || trimmed.length === 0}
+          >
+            {pending ? <LoaderCircle className="player-action-button__spinner" size={16} /> : warning ? <TriangleAlert size={16} /> : <MessageCircle size={16} />}
+            {warning ? "Send warning" : "Send message"}
           </button>
         </footer>
       </section>

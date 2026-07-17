@@ -290,7 +290,14 @@ export default function RouteAssignmentWorkspace({
                       onContextMenu={(event) => onPlayerContextMenu?.(event, userId)}
                     >
                       <button className="route-assignment-row__identity" type="button" onClick={() => onOpenPlayer(userId)}>
-                        <Avatar src={avatarUrl(userId)} alt="" className="route-assignment-row__avatar" />
+                        <span className="route-assignment-row__avatar-wrap">
+                          <Avatar src={avatarUrl(userId)} alt="" className="route-assignment-row__avatar" />
+                          {player.conversationUnreadCount ? (
+                            <b className={`route-assignment-row__message-badge${player.conversationHasUnreadAlert ? " route-assignment-row__message-badge--alert" : ""}`}>
+                              {player.conversationUnreadCount > 99 ? "99+" : player.conversationUnreadCount}
+                            </b>
+                          ) : null}
+                        </span>
                         <span>
                           <strong>{player.displayName}</strong>
                           <small>@{player.username}</small>
