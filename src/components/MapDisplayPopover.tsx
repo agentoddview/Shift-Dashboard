@@ -22,6 +22,13 @@ const SAMPLE_PLAYER = {
   routeCode: "1040",
   currentStopCode: "Central@Lynn",
   nextStop: "Central@Shawmut",
+  timetable: {
+    blockId: "B04",
+    tripPublicId: "1040-12",
+    timingState: "on_time" as const,
+    deviationSeconds: 18,
+    nextTimepoint: "Central@Shawmut",
+  },
 };
 
 function Switch({

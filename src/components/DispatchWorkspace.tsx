@@ -9,6 +9,7 @@ import LiveMap, { type StopOverlayContext } from "../LiveMap";
 import { getFallbackOrderedStopsForRoute, normalizeStopNameKey } from "../map/routeStopOrdering";
 import {
   assignShiftDispatchRoute,
+  assignShiftTimetableTrip,
   getShiftDispatch,
   getShiftDispatchConversations,
   getShiftDispatchEvents,
@@ -29,6 +30,7 @@ import {
   type ShiftPlayerActionRequest,
   type ShiftPlayerPresence,
   type ShiftRouteAssignment,
+  type ShiftTimetableTrip,
 } from "../shifts";
 import { formatRelativeTime } from "../utils/relativeTime";
 import PlayerRow from "../PlayerRow";
@@ -50,6 +52,7 @@ import {
 import RouteTimelineMenu from "./RouteTimelineMenu";
 import RouteAssignmentWorkspace from "./RouteAssignmentWorkspace";
 import StopSelectMenu from "./StopSelectMenu";
+import TimetableWorkspace from "./TimetableWorkspace";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "../dashboardLayout.css";
 import "../ProductionDispatch.css";
@@ -187,6 +190,7 @@ function normalizePlayer(player: ShiftPlayerPresence): Player {
     joinedAt: player.joinedAt || "",
     conversationUnreadCount: Number(player.conversation?.unreadCount || 0),
     conversationHasUnreadAlert: Boolean(player.conversation?.hasUnreadAlert),
+    timetable: player.timetable ?? null,
     position: {
       worldX: toNumber(position.worldX ?? position.x),
       worldZ: toNumber(position.worldZ ?? position.z),
@@ -283,7 +287,7 @@ export function DispatchWorkspace({
   const [error, setError] = useState<string | null>(null);
   const [accessDenied, setAccessDenied] = useState(false);
   const [panelMode, setPanelMode] = useState<PanelMode>("servers");
-  const [workspacePage, setWorkspacePage] = useState<"dispatch" | "routes">("dispatch");
+  const [workspacePage, setWorkspacePage] = useState<"dispatch" | "routes" | "timetables">("dispatch");
   const [selectionKind, setSelectionKind] = useState<"player" | "stop" | null>(null);
   const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
   const [selectedStopName, setSelectedStopName] = useState<string | null>(null);
@@ -988,9 +992,31 @@ export function DispatchWorkspace({
 
   const assignRoute = useCallback(async (userId: number, routeCode: string): Promise<ShiftRouteAssignment> => {
     if (!shiftId) throw new Error("The active shift is no longer available.");
-    const response = await assignShiftDispatchRoute(shiftId, userId, routeCode);
+    const presence = players.find((player) => Number(player.robloxUserId) === userId);
+    const response = await assignShiftDispatchRoute(shiftId, userId, routeCode, {
+      scheduledTripId: presence?.timetable?.tripId,
+      blockId: presence?.timetable?.blockId,
+      expectedDepartureAt: presence?.timetable?.scheduledDepartureAt,
+    });
     void loadDispatch(false);
     return response.assignment;
+  }, [loadDispatch, players, shiftId]);
+
+  const assignScheduledTrip = useCallback(async (userId: number, trip: ShiftTimetableTrip): Promise<ShiftRouteAssignment> => {
+    if (!shiftId) throw new Error("The active shift is no longer available.");
+    await assignShiftTimetableTrip(shiftId, trip.id, {
+      robloxUserId: userId,
+      version: trip.version,
+      note: "Assigned from the Routes roster.",
+    });
+    await loadDispatch(false);
+    return {
+      batchId: `timetable-${trip.id}-${Date.now()}`,
+      status: "pending",
+      robloxUserId: userId,
+      routeCode: trip.routeCode,
+      issuedAt: new Date().toISOString(),
+    };
   }, [loadDispatch, shiftId]);
 
   const selectStop = useCallback((stopName: string | null, center = true) => {
@@ -1134,6 +1160,8 @@ export function DispatchWorkspace({
         />
       ) : panelMode === "route" ? (
         <RouteTimelineMenu
+          shiftId={shiftId}
+          stale={stale}
           player={selectedPlayer}
           onSelectStop={(stopName) => {
             selectStop(stopName, true);
@@ -1337,14 +1365,26 @@ export function DispatchWorkspace({
     >
       {workspacePage === "routes" ? (
         <RouteAssignmentWorkspace
+          shiftId={shiftId || ""}
           players={normalizedPlayers}
           presence={players}
           scheduledRoutes={dispatch.shift?.routes || []}
           avatarUrl={avatarUrl}
           disabled={stale}
           onAssign={assignRoute}
+          onAssignScheduledTrip={assignScheduledTrip}
           onOpenPlayer={openPlayerFromRoutes}
           onPlayerContextMenu={openPlayerContextMenu}
+        />
+      ) : workspacePage === "timetables" ? (
+        <TimetableWorkspace
+          shiftId={shiftId || ""}
+          serverKey={serverKey}
+          stale={stale}
+          players={normalizedPlayers}
+          avatarUrl={avatarUrl}
+          onOpenPlayer={openPlayerFromRoutes}
+          onAuthRequired={onAuthRequired}
         />
       ) : (
       <LiveMap

@@ -1,4 +1,5 @@
 import { nameColorForPlayer } from "./utils/nameColor";
+import type { ShiftPlayerTimetableSummary } from "./shifts";
 
 export type PlayerPosition = {
   worldX: number | null;
@@ -32,6 +33,7 @@ export type Player = {
   joinedAt: string;
   conversationUnreadCount?: number;
   conversationHasUnreadAlert?: boolean;
+  timetable?: ShiftPlayerTimetableSummary | null;
   position?: PlayerPosition | null;
 };
 

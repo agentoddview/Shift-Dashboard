@@ -1,11 +1,16 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import type { Player } from "../dashboard";
+import { normalizeStopNameKey } from "../map/routeStopOrdering";
+import { getShiftDispatchTimetableTrip, type ShiftTimetableStopTime } from "../shifts";
 import { useTheme } from "../ThemeContext";
 import { buildRouteProgressFromLiveData, resolveOrderedRouteStops } from "../routeProgress/routeProgress";
 import { getBusImageSrc, prettifyBusName } from "../utils/busImages";
+import { formatDeviation, formatLocalTime, normalizeTimingState, timingStateLabel } from "../utils/timetable";
 import "./RouteTimelineMenu.css";
 
 export type RouteTimelineMenuProps = {
+  shiftId: string | null;
+  stale?: boolean;
   player: Player | null;
   onSelectStop?: (stopName: string) => void;
 };
@@ -13,10 +18,13 @@ export type RouteTimelineMenuProps = {
 const hasValue = (value: string | null | undefined) => typeof value === "string" && value.trim().length > 0;
 
 export const RouteTimelineMenu: React.FC<RouteTimelineMenuProps> = ({
+  shiftId,
+  stale = false,
   player,
   onSelectStop,
 }) => {
   const { theme } = useTheme();
+  const [tripStops, setTripStops] = useState<ShiftTimetableStopTime[]>([]);
 
   const routeCode = hasValue(player?.routeCode) ? player!.routeCode!.trim() : null;
   const currentStop = player?.currentStopCode?.trim() || null;
@@ -53,6 +61,27 @@ export const RouteTimelineMenu: React.FC<RouteTimelineMenuProps> = ({
   }, [orderedStops]);
 
   const isDeadhead = routeProgressSnapshot?.isDeadheading === true && !!nextStop;
+  const timetable = player?.timetable ?? null;
+
+  useEffect(() => {
+    const tripId = timetable?.tripId;
+    if (!shiftId || tripId === null || tripId === undefined) {
+      setTripStops([]);
+      return;
+    }
+    if (stale) return;
+    let cancelled = false;
+    const loadStops = () => void getShiftDispatchTimetableTrip(shiftId, tripId)
+      .then((response) => { if (!cancelled) setTripStops(response.trip.stops || []); })
+      .catch(() => { /* Keep the last verified stop snapshot without interrupting Route Map. */ });
+    loadStops();
+    const interval = window.setInterval(loadStops, 5_000);
+    return () => { cancelled = true; window.clearInterval(interval); };
+  }, [shiftId, stale, timetable?.tripId]);
+
+  const tripStopsByName = useMemo(() => new Map(
+    tripStops.map((stop) => [normalizeStopNameKey(stop.stopName), stop] as const),
+  ), [tripStops]);
 
   const rootClassName =
     theme === "light" ? "rt-menu rt-menu--light" : "rt-menu rt-menu--dark";
@@ -100,6 +129,20 @@ export const RouteTimelineMenu: React.FC<RouteTimelineMenuProps> = ({
               </div>
             ) : null}
 
+            {timetable ? (
+              <div className={`rt-menu__schedule rt-menu__schedule--${normalizeTimingState(timetable.timingState)}`}>
+                <div>
+                  <small>Schedule</small>
+                  <strong>{timingStateLabel(timetable.timingState)} · {formatDeviation(timetable.deviationSeconds)}</strong>
+                </div>
+                <div>
+                  <small>Next timepoint</small>
+                  <strong>{timetable.nextTimepoint || "N/A"}</strong>
+                  <span>Due {formatLocalTime(timetable.nextTimepointScheduledAt)}{timetable.etaAt ? ` · ETA ${formatLocalTime(timetable.etaAt)}` : ""}</span>
+                </div>
+              </div>
+            ) : null}
+
             {orderedStops.length > 0 && routeProgressSnapshot ? (
               <div className="rt-menu__stop-list">
                 {orderedStops.map((stop, idx) => {
@@ -110,6 +153,9 @@ export const RouteTimelineMenu: React.FC<RouteTimelineMenuProps> = ({
                   const bottomLineColor = idx === orderedStops.length - 1 ? "transparent" : (color === "green" && nextColor === "green" ? "green" : color === "green" && nextColor !== "green" ? "orange" : "grey");
                   const isCurrent = idx === routeProgressSnapshot.currentStopIndex;
                   const isNext = idx === routeProgressSnapshot.nextStopIndex;
+                  const stopTiming = tripStopsByName.get(normalizeStopNameKey(stop))
+                    || tripStops.find((candidate) => candidate.stopSequence === idx || candidate.stopSequence === idx + 1)
+                    || null;
 
                   return (
                     <div
@@ -134,6 +180,11 @@ export const RouteTimelineMenu: React.FC<RouteTimelineMenuProps> = ({
                       <span className={`rt-menu__stop-name rt-menu__stop-name-${color}`}>
                         {stop}
                       </span>
+                      {stopTiming ? <span className={`rt-menu__stop-times rt-menu__stop-times--${normalizeTimingState(stopTiming.timingState)}`}>
+                        <small>Sched A {formatLocalTime(stopTiming.scheduledArrivalAt)} · D {formatLocalTime(stopTiming.scheduledDepartureAt)}</small>
+                        <strong>Actual A {formatLocalTime(stopTiming.actualArrivalAt)} · D {formatLocalTime(stopTiming.actualDepartureAt)}</strong>
+                        <b>{formatDeviation(stopTiming.deviationSeconds)}</b>
+                      </span> : <span className="rt-menu__stop-times"><small>Sched —</small><strong>Actual —</strong></span>}
                       {isCurrent && (
                         <span className="rt-menu__stop-status" style={{ color: "#22c55e" }}>Current</span>
                       )}

@@ -1,25 +1,31 @@
-import { BusFront, Check, ChevronDown, Clock3, Route, RotateCcw, TriangleAlert } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { BusFront, CalendarClock, Check, ChevronDown, Clock3, LoaderCircle, Route, RotateCcw, TriangleAlert } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { MouseEvent } from "react";
 import type { Player } from "../dashboard";
 import { buildRouteProgressFromLiveData } from "../routeProgress/routeProgress";
 import type {
+  ShiftDispatchTimetable,
   ShiftAvailableRoute,
   ShiftPlayerPresence,
   ShiftRouteAssignment,
+  ShiftTimetableTrip,
 } from "../shifts";
+import { getShiftDispatchTimetable, LOWER_MYSTIC_TIMETABLE_ROUTE_CODES } from "../shifts";
 import { getBusImageSrc, prettifyBusName } from "../utils/busImages";
 import { Avatar } from "./Avatar";
 import RouteProgressRing from "./RouteProgressRing";
+import { formatDeviation, formatLocalTime, timingStateLabel } from "../utils/timetable";
 import "./RouteAssignmentWorkspace.css";
 
 type RouteAssignmentWorkspaceProps = {
+  shiftId: string;
   players: Player[];
   presence: ShiftPlayerPresence[];
   scheduledRoutes: string[];
   avatarUrl: (userId: number) => string;
   disabled?: boolean;
   onAssign: (userId: number, routeCode: string) => Promise<ShiftRouteAssignment>;
+  onAssignScheduledTrip: (userId: number, trip: ShiftTimetableTrip) => Promise<ShiftRouteAssignment>;
   onOpenPlayer: (userId: number) => void;
   onPlayerContextMenu?: (event: MouseEvent<HTMLElement>, userId: number) => void;
 };
@@ -27,6 +33,8 @@ type RouteAssignmentWorkspaceProps = {
 type AssignmentGroup = "needs" | "waiting" | "active";
 
 const PENDING_STATUSES = new Set(["pending", "picked_up"]);
+const UNSTARTED_TIMETABLE_STATUSES = new Set(["scheduled", "reserved", "overdue", "extra", "suspended"]);
+const APPROVED_RAW_ROUTE_CODES = new Set<string>([...LOWER_MYSTIC_TIMETABLE_ROUTE_CODES, "FD"]);
 
 const normalizeRouteCode = (value: unknown) => String(value ?? "").trim().toUpperCase();
 
@@ -148,21 +156,100 @@ function RoutePicker({
   );
 }
 
+type ScheduledTripChoice = {
+  trip: ShiftTimetableTrip;
+  priority: "needs" | "upcoming";
+};
+
+function ScheduledTripPicker({
+  choices,
+  selectedTripId,
+  open,
+  disabled,
+  onOpenChange,
+  onSelect,
+}: {
+  choices: ScheduledTripChoice[];
+  selectedTripId: string;
+  open: boolean;
+  disabled: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSelect: (trip: ShiftTimetableTrip) => void;
+}) {
+  const selected = choices.find(({ trip }) => String(trip.id) === selectedTripId)?.trip || null;
+  const renderChoice = ({ trip }: ScheduledTripChoice) => (
+    <button
+      type="button"
+      className="scheduled-trip-picker__option"
+      key={trip.id}
+      role="option"
+      aria-selected={String(trip.id) === selectedTripId}
+      onClick={() => {
+        onSelect(trip);
+        onOpenChange(false);
+      }}
+    >
+      <span><strong>Route {trip.routeCode}</strong><small>{trip.direction || "Service"}</small><time>{formatLocalTime(trip.scheduledDepartureAt)}</time></span>
+      <span>{trip.origin || "Origin"} → {trip.destination || "Destination"}</span>
+      <small>Block {trip.blockPublicId || trip.blockId || "N/A"} · {trip.publicId || `Trip ${trip.id}`}</small>
+    </button>
+  );
+  const needs = choices.filter((choice) => choice.priority === "needs");
+  const upcoming = choices.filter((choice) => choice.priority === "upcoming");
+  return (
+    <div className="scheduled-trip-picker">
+      <button type="button" className="route-picker__trigger" aria-haspopup="listbox" aria-expanded={open} disabled={disabled || choices.length === 0} onClick={() => onOpenChange(!open)}>
+        <span>{selected ? `Route ${selected.routeCode} · ${formatLocalTime(selected.scheduledDepartureAt)} · ${selected.blockPublicId || selected.blockId}` : choices.length ? "Select scheduled block" : "No compatible unstarted blocks"}</span>
+        <ChevronDown size={16} aria-hidden="true" />
+      </button>
+      {open ? <div className="scheduled-trip-picker__menu" role="listbox">
+        {needs.length ? <section><p className="route-picker__section route-picker__section--scheduled">Needs Operator</p>{needs.map(renderChoice)}</section> : null}
+        {upcoming.length ? <section><p className="route-picker__section">Upcoming blocks</p>{upcoming.map(renderChoice)}</section> : null}
+      </div> : null}
+    </div>
+  );
+}
+
 export default function RouteAssignmentWorkspace({
+  shiftId,
   players,
   presence,
   scheduledRoutes,
   avatarUrl,
   disabled = false,
   onAssign,
+  onAssignScheduledTrip,
   onOpenPlayer,
   onPlayerContextMenu,
 }: RouteAssignmentWorkspaceProps) {
   const [selections, setSelections] = useState<Record<number, string>>({});
+  const [selectedTripIds, setSelectedTripIds] = useState<Record<number, string>>({});
   const [openPickerId, setOpenPickerId] = useState<number | null>(null);
   const [confirmingId, setConfirmingId] = useState<number | null>(null);
   const [localAssignments, setLocalAssignments] = useState<Record<number, ShiftRouteAssignment>>({});
   const [localErrors, setLocalErrors] = useState<Record<number, string>>({});
+  const [timetable, setTimetable] = useState<ShiftDispatchTimetable | null>(null);
+  const [timetableLoading, setTimetableLoading] = useState(true);
+  const [timetableError, setTimetableError] = useState<string | null>(null);
+
+  const loadTimetable = useCallback(async () => {
+    if (!shiftId) return;
+    try {
+      const next = await getShiftDispatchTimetable(shiftId);
+      setTimetable(next);
+      setTimetableError(null);
+    } catch (error) {
+      setTimetableError(error instanceof Error ? error.message : "Timetable assignments could not be loaded.");
+    } finally {
+      setTimetableLoading(false);
+    }
+  }, [shiftId]);
+
+  useEffect(() => {
+    void loadTimetable();
+    const interval = window.setInterval(() => void loadTimetable(), 5_000);
+    return () => window.clearInterval(interval);
+  }, [loadTimetable]);
 
   useEffect(() => {
     setLocalAssignments((current) => {
@@ -192,21 +279,58 @@ export default function RouteAssignmentWorkspace({
     [rows],
   );
 
-  const applyAssignment = async (userId: number) => {
+  const hasScheduledTimetable = timetable?.service.status === "published" || timetable?.service.status === "active";
+  const rawRouteFallback = Boolean(timetable && !hasScheduledTimetable);
+  const needsTripIds = useMemo(() => new Set((timetable?.groups.needsOperator || []).map(String)), [timetable?.groups.needsOperator]);
+  const upcomingTripIds = useMemo(() => new Set((timetable?.groups.upcoming || []).map(String)), [timetable?.groups.upcoming]);
+
+  const tripChoicesFor = useCallback((item: ShiftPlayerPresence): ScheduledTripChoice[] => {
+    if (!hasScheduledTimetable || !timetable) return [];
+    const userId = Number(item.robloxUserId);
+    const availableRoutes = new Set(
+      (item.availableRoutes || [])
+        .map((route) => normalizeRouteCode(route.code))
+        .filter((route) => route !== "FD"),
+    );
+    const candidates = timetable.trips
+      .filter((trip) => UNSTARTED_TIMETABLE_STATUSES.has(String(trip.status)))
+      .filter((trip) => (LOWER_MYSTIC_TIMETABLE_ROUTE_CODES as readonly string[]).includes(String(trip.routeCode)))
+      .filter((trip) => !trip.operatorRobloxUserId || Number(trip.operatorRobloxUserId) === userId)
+      .filter((trip) => availableRoutes.size === 0 || availableRoutes.has(normalizeRouteCode(trip.routeCode)))
+      .sort((left, right) => {
+        const leftNeeds = needsTripIds.has(String(left.id)) ? 0 : upcomingTripIds.has(String(left.id)) ? 1 : 2;
+        const rightNeeds = needsTripIds.has(String(right.id)) ? 0 : upcomingTripIds.has(String(right.id)) ? 1 : 2;
+        return leftNeeds - rightNeeds || Date.parse(left.scheduledDepartureAt) - Date.parse(right.scheduledDepartureAt);
+      });
+    const byBlock = new Map<string, ShiftTimetableTrip>();
+    for (const trip of candidates) {
+      const blockKey = String(trip.blockDatabaseId || trip.blockId || `trip:${trip.id}`);
+      if (!byBlock.has(blockKey)) byBlock.set(blockKey, trip);
+    }
+    return Array.from(byBlock.values()).map((trip) => ({
+      trip,
+      priority: needsTripIds.has(String(trip.id)) || !trip.operatorRobloxUserId ? "needs" : "upcoming",
+    }));
+  }, [hasScheduledTimetable, needsTripIds, timetable, upcomingTripIds]);
+
+  const applyAssignment = async (userId: number, selectedTrip: ShiftTimetableTrip | null) => {
     const routeCode = selections[userId];
-    if (!routeCode) return;
+    if (!selectedTrip && !routeCode) return;
     setConfirmingId(null);
     setLocalErrors((current) => ({ ...current, [userId]: "" }));
     const optimistic: ShiftRouteAssignment = {
       batchId: `pending-${userId}`,
       status: "pending",
       robloxUserId: userId,
-      routeCode,
+      routeCode: selectedTrip?.routeCode || routeCode,
     };
     setLocalAssignments((current) => ({ ...current, [userId]: optimistic }));
     try {
-      const assignment = await onAssign(userId, routeCode);
+      const assignment = selectedTrip
+        ? await onAssignScheduledTrip(userId, selectedTrip)
+        : await onAssign(userId, routeCode);
       setLocalAssignments((current) => ({ ...current, [userId]: assignment }));
+      if (selectedTrip) await loadTimetable();
     } catch (error) {
       setLocalAssignments((current) => {
         const next = { ...current };
@@ -226,7 +350,7 @@ export default function RouteAssignmentWorkspace({
     description: string;
     rows: typeof rows;
   }> = [
-    { key: "needs", title: "Needs route assignment", description: "Seated operators waiting for dispatch.", rows: grouped.needs },
+    { key: "needs", title: hasScheduledTimetable ? "Needs block assignment" : "Needs route assignment", description: hasScheduledTimetable ? "Operators available for an unstarted scheduled block." : "Seated operators waiting for dispatch.", rows: grouped.needs },
     { key: "waiting", title: "Waiting for bus", description: "Operators who must spawn or enter their bus.", rows: grouped.waiting },
     { key: "active", title: "Active route or Free Drive", description: "Operators currently assigned to service.", rows: grouped.active },
   ];
@@ -238,13 +362,17 @@ export default function RouteAssignmentWorkspace({
           <div>
             <p className="eyebrow">Lower Mystic · Live control</p>
             <h2>Route assignments</h2>
-            <p>Assign only routes published by each operator’s current bus.</p>
+            <p>{hasScheduledTimetable ? "Assign each operator to an unstarted scheduled trip and its complete operating block." : "No published service timetable is active. Unscheduled route assignment remains available as a fallback."}</p>
           </div>
           <div className="route-assignment-intro__count">
             <strong>{rows.length}</strong>
             <span>Bus Operators</span>
           </div>
         </header>
+
+        {timetableLoading ? <div className="route-assignment-timetable-state"><LoaderCircle className="is-spinning" size={16} /> Loading scheduled blocks…</div> : null}
+        {timetableError ? <div className="route-assignment-timetable-state route-assignment-timetable-state--error"><TriangleAlert size={16} /> {timetableError}<button type="button" onClick={() => void loadTimetable()}>Retry</button></div> : null}
+        {hasScheduledTimetable ? <div className="route-assignment-timetable-state"><CalendarClock size={16} /><span><strong>{timetable?.service.status === "active" ? "Scheduled service active" : "Published timetable"}</strong> · Block assignment is primary; the route command stages automatically when the operator is ready.</span></div> : null}
 
         {rows.length === 0 ? (
           <section className="route-assignment-empty">
@@ -267,11 +395,16 @@ export default function RouteAssignmentWorkspace({
               <div className="route-assignment-list">
                 {section.rows.map(({ item, player }) => {
                   const userId = player.userId;
-                  const routes = Array.isArray(item.availableRoutes) ? item.availableRoutes : [];
+                  const routes = Array.isArray(item.availableRoutes)
+                    ? item.availableRoutes.filter((route) => APPROVED_RAW_ROUTE_CODES.has(normalizeRouteCode(route.code)))
+                    : [];
                   const assignment = localAssignments[userId] || item.routeAssignment || null;
                   const assignmentStatus = statusPresentation(assignment);
                   const pending = Boolean(assignment && PENDING_STATUSES.has(assignment.status));
-                  const selectedRoute = selections[userId] || "";
+                  const selectedRoute = selections[userId] || normalizeRouteCode(item.timetable?.routeCode) || "";
+                  const scheduledChoices = tripChoicesFor(item);
+                  const selectedTripId = selectedTripIds[userId] || "";
+                  const selectedTrip = scheduledChoices.find((choice) => String(choice.trip.id) === selectedTripId)?.trip || null;
                   const currentRoute = normalizeRouteCode(item.freedriveEnabled ? "FD" : item.routeCode);
                   const active = section.key === "active";
                   const busImage = getBusImageSrc(item.bus);
@@ -281,7 +414,10 @@ export default function RouteAssignmentWorkspace({
                     currentStop: player.currentStopCode,
                     nextStop: player.nextStop,
                   });
-                  const needsConfirmation = active && selectedRoute !== currentRoute;
+                  const needsConfirmation = Boolean(selectedTrip) || (active && selectedRoute !== currentRoute);
+                  const canAssign = hasScheduledTimetable
+                    ? Boolean(selectedTrip)
+                    : rawRouteFallback && Boolean(selectedRoute) && item.routeAssignmentReady === true;
 
                   return (
                     <article
@@ -327,6 +463,17 @@ export default function RouteAssignmentWorkspace({
                             <assignmentStatus.icon size={13} /> {assignmentStatus.label}
                           </span>
                         ) : null}
+                        {item.timetable ? (
+                          <span className={`route-assignment-row__schedule route-assignment-row__schedule--${item.timetable.timingState || "no_data"}`}>
+                            <strong>{item.timetable.tripPublicId || item.timetable.tripId || "Scheduled trip"}</strong>
+                            <span>
+                              {item.timetable.blockPublicId || item.timetable.blockId || "No block"} · {formatLocalTime(item.timetable.scheduledDepartureAt)}
+                            </span>
+                            {typeof item.timetable.deviationSeconds === "number" ? (
+                              <small>{timingStateLabel(item.timetable.timingState)} · {formatDeviation(item.timetable.deviationSeconds)}</small>
+                            ) : null}
+                          </span>
+                        ) : null}
                       </div>
 
                       <button className="route-assignment-row__progress" type="button" onClick={() => onOpenPlayer(userId)}>
@@ -339,35 +486,54 @@ export default function RouteAssignmentWorkspace({
                       </button>
 
                       <div className="route-assignment-row__controls">
-                        <RoutePicker
-                          routes={routes}
-                          scheduledRoutes={scheduledRoutes}
-                          selected={selectedRoute}
-                          open={openPickerId === userId}
-                          disabled={disabled || pending || item.routeAssignmentReady !== true}
-                          onOpenChange={(open) => setOpenPickerId(open ? userId : null)}
-                          onSelect={(routeCode) => {
-                            setSelections((current) => ({ ...current, [userId]: routeCode }));
-                            setConfirmingId(null);
-                          }}
-                        />
+                        {hasScheduledTimetable ? (
+                          <ScheduledTripPicker
+                            choices={scheduledChoices}
+                            selectedTripId={selectedTripId}
+                            open={openPickerId === userId}
+                            disabled={disabled || pending || Boolean(timetableError)}
+                            onOpenChange={(open) => setOpenPickerId(open ? userId : null)}
+                            onSelect={(trip) => {
+                              setSelectedTripIds((current) => ({ ...current, [userId]: String(trip.id) }));
+                              setSelections((current) => ({ ...current, [userId]: normalizeRouteCode(trip.routeCode) }));
+                              setConfirmingId(null);
+                            }}
+                          />
+                        ) : rawRouteFallback ? (
+                          <div className="route-assignment-unscheduled-fallback">
+                            <small>Unscheduled fallback</small>
+                            <RoutePicker
+                              routes={routes}
+                              scheduledRoutes={scheduledRoutes}
+                              selected={selectedRoute}
+                              open={openPickerId === userId}
+                              disabled={disabled || pending || item.routeAssignmentReady !== true}
+                              onOpenChange={(open) => setOpenPickerId(open ? userId : null)}
+                              onSelect={(routeCode) => {
+                                setSelections((current) => ({ ...current, [userId]: routeCode }));
+                                setSelectedTripIds((current) => ({ ...current, [userId]: "" }));
+                                setConfirmingId(null);
+                              }}
+                            />
+                          </div>
+                        ) : <button type="button" className="route-picker__trigger" disabled>Checking timetable…</button>}
                         {confirmingId === userId ? (
                           <div className="route-assignment-confirm">
-                            <span>Replace {currentRoute === "FD" ? "Free Drive" : `Route ${currentRoute}`}?</span>
-                            <button type="button" onClick={() => void applyAssignment(userId)}>Confirm</button>
+                            <span>{selectedTrip ? `Assign Block ${selectedTrip.blockPublicId || selectedTrip.blockId || "N/A"} from ${formatLocalTime(selectedTrip.scheduledDepartureAt)}?` : `Replace ${currentRoute === "FD" ? "Free Drive" : `Route ${currentRoute}`}?`}</span>
+                            <button type="button" onClick={() => void applyAssignment(userId, selectedTrip)}>Confirm</button>
                             <button type="button" onClick={() => setConfirmingId(null)}>Cancel</button>
                           </div>
                         ) : (
                           <button
                             type="button"
                             className="route-assignment-row__assign"
-                            disabled={disabled || pending || !selectedRoute || item.routeAssignmentReady !== true}
+                            disabled={disabled || pending || !canAssign}
                             onClick={() => {
                               if (needsConfirmation) setConfirmingId(userId);
-                              else void applyAssignment(userId);
+                              else void applyAssignment(userId, selectedTrip);
                             }}
                           >
-                            {pending ? "Applying…" : active ? "Reassign" : "Assign"}
+                            {pending ? "Applying…" : hasScheduledTimetable ? (active ? "Assign next" : "Assign block") : active ? "Reassign" : "Assign"}
                           </button>
                         )}
                         {localErrors[userId] ? <p className="route-assignment-row__error">{localErrors[userId]}</p> : null}

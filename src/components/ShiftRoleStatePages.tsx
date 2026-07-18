@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { CurrentShift, ShiftLiveState, ShiftPlayerPresence, ShiftServerState } from "../shifts";
+import OperatorTimetablePanel from "./OperatorTimetablePanel";
 import { SFSymbol } from "./SFSymbol";
 
 type Theme = "dark" | "light";
@@ -862,14 +863,18 @@ export function ConfirmedRolePlaceholderPage({
   activePresence?: ShiftPlayerPresence | null;
 }) {
   const styles = getSurfaceClasses(theme);
+  const isBusOperator = roleTitle === "Bus Operator";
 
   return (
-    <PageFrame roleTitle={roleTitle} theme={theme} icon="checkmark" label={roleTitle} title={`${roleTitle} dashboard coming soon.`} onBack={onBack}>
+    <PageFrame roleTitle={roleTitle} theme={theme} icon="checkmark" label={roleTitle} title={isBusOperator ? "Your shift schedule" : `${roleTitle} dashboard coming soon.`} onBack={onBack}>
       <p className={["mx-auto mt-4 max-w-2xl text-[17px] leading-7", styles.muted].join(" ")}>
-        Role dashboard coming soon. You are confirmed inside the active shift server.
+        {isBusOperator
+          ? "Follow your assigned block, live timepoints, advisory holds, and completed trips. Dispatch controls remain supervisor-only."
+          : "Role dashboard coming soon. You are confirmed inside the active shift server."}
       </p>
       <ShiftSummaryCard shift={currentShift} theme={theme} />
       <LiveStatePanel theme={theme} liveState={liveState} activePresence={activePresence} />
+      {isBusOperator ? <OperatorTimetablePanel theme={theme} /> : null}
       <div className="mt-8 flex justify-center">
         <SecondaryButton theme={theme} onClick={onBack}>
           Back to roles

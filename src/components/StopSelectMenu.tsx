@@ -7,6 +7,7 @@ import {
   normalizeRouteCode,
   normalizeStopNameKey,
 } from "../map/routeStopOrdering";
+import { formatDeviation, formatLocalTime, normalizeTimingState } from "../utils/timetable";
 import "./StopSelectMenu.css";
 
 export type StopSelectBusSelection = {
@@ -35,6 +36,9 @@ type MatchedBus = {
   currentIndex: number | null;
   targetIndex: number | null;
   unknownReason: string | null;
+  etaAt: string | null;
+  deviationSeconds: number | null;
+  timingState: ReturnType<typeof normalizeTimingState>;
 };
 
 type RouteBusSection = {
@@ -55,6 +59,11 @@ const isValidVehicle = (value: string | number | null | undefined) => {
 };
 
 const compareUpcoming = (a: MatchedBus, b: MatchedBus) => {
+  const aEta = a.etaAt ? Date.parse(a.etaAt) : Number.NaN;
+  const bEta = b.etaAt ? Date.parse(b.etaAt) : Number.NaN;
+  if (Number.isFinite(aEta) && Number.isFinite(bEta) && aEta !== bEta) return aEta - bEta;
+  if (Number.isFinite(aEta) && !Number.isFinite(bEta)) return -1;
+  if (!Number.isFinite(aEta) && Number.isFinite(bEta)) return 1;
   if (a.stopsAway === null && b.stopsAway === null) return a.player.username.localeCompare(b.player.username);
   if (a.stopsAway === null) return 1;
   if (b.stopsAway === null) return -1;
@@ -182,13 +191,13 @@ const StopSelectMenu: React.FC<StopSelectMenuProps> = ({
   const selectedStopKey = normalizeStopNameKey(selectedStopLabel);
   const hasStopSelection = selectedStopKey.length > 0;
   const selectedStopMetadata = selectedStopKey ? stopMetadataByKey.get(selectedStopKey) ?? null : null;
-  const detailRouteTitles = new Map(
+  const detailRouteTitles = new Map<string, string | null>(
     (stopDetails?.routes ?? [])
       .filter((route) => route.routeCode.trim().length > 0)
       .map((route) => [route.routeCode.trim(), route.routeTitle ?? null] as const)
   );
-  const stopRoutes = useMemo(() => {
-    const fromMetadata = selectedStopMetadata?.routeCodes ?? [];
+  const stopRoutes = useMemo<string[]>(() => {
+    const fromMetadata: string[] = selectedStopMetadata?.routeCodes ?? [];
     const fromDetails = Array.from(detailRouteTitles.keys());
     const routeSet = new Set(
       [...fromMetadata, ...fromDetails]
@@ -247,6 +256,15 @@ const StopSelectMenu: React.FC<StopSelectMenuProps> = ({
 
       const buses: MatchedBus[] = activeRoutePlayers.map((player) => {
         const currentStopRaw = getPlayerCurrentStop(player);
+        const nextTimepointMatches = normalizeStopNameKey(player.timetable?.nextTimepoint) === selectedStopKey;
+        const timing = {
+          etaAt: nextTimepointMatches ? player.timetable?.etaAt || null : null,
+          deviationSeconds:
+            typeof player.timetable?.deviationSeconds === "number"
+              ? player.timetable.deviationSeconds
+              : null,
+          timingState: normalizeTimingState(player.timetable?.timingState),
+        };
         if (!routeStops || routeStops.length === 0) {
           return {
             player,
@@ -257,6 +275,7 @@ const StopSelectMenu: React.FC<StopSelectMenuProps> = ({
             currentIndex: null,
             targetIndex: null,
             unknownReason: "route-stops-missing",
+            ...timing,
           };
         }
         if (targetIndex < 0) {
@@ -269,6 +288,7 @@ const StopSelectMenu: React.FC<StopSelectMenuProps> = ({
             currentIndex: null,
             targetIndex: null,
             unknownReason: "selected-stop-not-on-route",
+            ...timing,
           };
         }
 
@@ -283,6 +303,7 @@ const StopSelectMenu: React.FC<StopSelectMenuProps> = ({
             currentIndex,
             targetIndex,
             unknownReason: null,
+            ...timing,
           };
         }
 
@@ -304,6 +325,7 @@ const StopSelectMenu: React.FC<StopSelectMenuProps> = ({
             currentIndex: null,
             targetIndex,
             unknownReason: "current-stop-not-on-route",
+            ...timing,
           };
         }
 
@@ -316,6 +338,7 @@ const StopSelectMenu: React.FC<StopSelectMenuProps> = ({
           currentIndex: currentStopIndex,
           targetIndex,
           unknownReason: null,
+          ...timing,
         };
       });
 
@@ -476,7 +499,15 @@ const StopSelectMenu: React.FC<StopSelectMenuProps> = ({
                           <span className="stop-select__bus-name">
                             {(bus.player.displayName || bus.player.username).trim()}
                           </span>
-                          <span className="stop-select__bus-away">{formatStopsAway(bus)}</span>
+                          <span className="stop-select__bus-meta">
+                            {bus.etaAt ? <strong>ETA {formatLocalTime(bus.etaAt)}</strong> : null}
+                            {bus.deviationSeconds !== null ? (
+                              <small className={`stop-select__timing stop-select__timing--${bus.timingState}`}>
+                                {formatDeviation(bus.deviationSeconds)}
+                              </small>
+                            ) : null}
+                            <span className="stop-select__bus-away">{formatStopsAway(bus)}</span>
+                          </span>
                         </button>
                       ))}
                     </div>

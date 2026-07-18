@@ -249,6 +249,63 @@
   gap: 8px;
 }
 
+.live-player-menu__schedule {
+  --schedule-tone: #94a3b8;
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--schedule-tone) 46%, transparent);
+  border-left-width: 3px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--schedule-tone) 8%, rgba(15, 23, 42, .5));
+}
+
+.live-player-menu--light .live-player-menu__schedule {
+  background: color-mix(in srgb, var(--schedule-tone) 7%, #fff);
+}
+
+.live-player-menu__schedule--ahead { --schedule-tone: #38bdf8; }
+.live-player-menu__schedule--on_time { --schedule-tone: #4ade80; }
+.live-player-menu__schedule--warning { --schedule-tone: #fbbf24; }
+.live-player-menu__schedule--late { --schedule-tone: #fb7185; }
+
+.live-player-menu__schedule-header,
+.live-player-menu__schedule-primary,
+.live-player-menu__schedule-next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.live-player-menu__schedule-header {
+  padding-bottom: 9px;
+  border-bottom: 1px solid rgba(148, 163, 184, .2);
+  font-size: 11px;
+}
+
+.live-player-menu__schedule-header span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+
+.live-player-menu__schedule-header strong { color: var(--schedule-tone); }
+.live-player-menu__schedule-primary > div,
+.live-player-menu__schedule-next > div { min-width: 0; display: grid; gap: 3px; }
+.live-player-menu__schedule-primary small,
+.live-player-menu__schedule-next small { color: var(--muted); font-size: 9px; text-transform: uppercase; letter-spacing: .07em; }
+.live-player-menu__schedule-primary strong,
+.live-player-menu__schedule-next strong { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-player-menu__schedule-next > span { flex: 0 0 auto; color: var(--muted); font-size: 10px; text-align: right; }
+.live-player-menu__schedule-cue { margin: 0; padding: 7px 9px; border-radius: 8px; background: rgba(96, 165, 250, .1); color: #bfdbfe; font-size: 11px; font-weight: 600; }
+.live-player-menu__schedule-cue--hold { background: rgba(251, 191, 36, .12); color: #fde68a; }
+.live-player-menu--light .live-player-menu__schedule-cue { color: #1d4ed8; }
+.live-player-menu--light .live-player-menu__schedule-cue--hold { color: #92400e; }
+
 @media (max-width: 520px) {
   .live-player-menu__hero-top {
     flex-direction: column;

@@ -30,8 +30,8 @@ type MapShellProps = {
   modalContent?: React.ReactNode;
   onOpenSettings: () => void;
   onBack: () => void;
-  activePage?: "dispatch" | "routes";
-  onPageChange?: (page: "dispatch" | "routes") => void;
+  activePage?: "dispatch" | "routes" | "timetables";
+  onPageChange?: (page: "dispatch" | "routes" | "timetables") => void;
   onLogout: () => void;
   children: React.ReactNode;
 };

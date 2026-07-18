@@ -8,7 +8,8 @@ export type MarkerFieldKey =
   | "team"
   | "vehicle"
   | "miles"
-  | "speed";
+  | "speed"
+  | "scheduleAdherence";
 export type MarkerTextSize = "compact" | "standard" | "large" | "xlarge";
 export type BusPreviewSize = "small" | "medium" | "large";
 export type BusPreviewAnchor = "left" | "center" | "right";
@@ -43,6 +44,7 @@ export const MARKER_FIELD_ORDER: MarkerFieldKey[] = [
   "vehicle",
   "miles",
   "speed",
+  "scheduleAdherence",
 ];
 
 export const MARKER_FIELD_LABELS: Record<MarkerFieldKey, string> = {
@@ -53,6 +55,7 @@ export const MARKER_FIELD_LABELS: Record<MarkerFieldKey, string> = {
   vehicle: "Vehicle",
   miles: "Miles",
   speed: "Speed",
+  scheduleAdherence: "Schedule adherence",
 };
 
 export const MARKER_TEXT_SIZE_PX: Record<MarkerTextSize, number> = {
@@ -83,6 +86,7 @@ export const DEFAULT_DISPATCH_MAP_PREFERENCES: DispatchMapPreferences = {
     vehicle: { enabled: false, color: "#fbbf24", size: "compact" },
     miles: { enabled: false, color: "#e2e8f0", size: "compact" },
     speed: { enabled: false, color: "#fb923c", size: "compact" },
+    scheduleAdherence: { enabled: false, color: "#f8fafc", size: "standard" },
   },
   busPreview: {
     enabled: false,
@@ -147,7 +151,8 @@ function normalizePreferences(value: unknown): DispatchMapPreferences {
       ];
     }),
   ) as Record<MarkerFieldKey, MarkerFieldPreference>;
-  const busPreview = raw.busPreview && typeof raw.busPreview === "object" ? raw.busPreview : {};
+  const busPreview: Partial<DispatchMapPreferences["busPreview"]> =
+    raw.busPreview && typeof raw.busPreview === "object" ? raw.busPreview : {};
   return {
     dotSize:
       raw.dotSize === "small" || raw.dotSize === "medium" || raw.dotSize === "large"

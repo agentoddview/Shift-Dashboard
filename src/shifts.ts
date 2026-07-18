@@ -156,6 +156,7 @@ export type ShiftPlayerPresence = {
   awaitingRouteAssignment?: boolean | null;
   routeAssignmentReady?: boolean | null;
   routeAssignment?: ShiftRouteAssignment | null;
+  timetable?: ShiftPlayerTimetableSummary | null;
   conversation?: ShiftConversationSummary | null;
   status?: string | null;
   position?: Record<string, number> | null;
@@ -405,6 +406,319 @@ export type ShiftDispatchState = {
   busCatalog?: ShiftBusCatalogVehicle[];
 };
 
+export const LOWER_MYSTIC_TIMETABLE_ROUTE_CODES = [
+  "1040",
+  "1041",
+  "1052",
+  "1053",
+  "1060",
+  "1061",
+  "1101",
+  "1102",
+  "1126",
+  "1129",
+] as const;
+
+export type LowerMysticTimetableRouteCode =
+  (typeof LOWER_MYSTIC_TIMETABLE_ROUTE_CODES)[number];
+
+export type ShiftTimetablePlanStatus = "draft" | "published" | "active" | "closed";
+export type ShiftTimetableBlockStatus =
+  | "unassigned"
+  | "assigned"
+  | "active"
+  | "attention"
+  | "paused"
+  | "completed";
+export type ShiftTimetableTripStatus =
+  | "scheduled"
+  | "reserved"
+  | "overdue"
+  | "active"
+  | "completed"
+  | "missed"
+  | "cancelled"
+  | "suspended"
+  | "incomplete"
+  | "extra";
+export type ShiftTimetableTimingState = "ahead" | "on_time" | "warning" | "late" | "no_data";
+export type ShiftTimetableHeadwayState = "normal" | "bunched" | "gapped" | "no_data";
+
+export type ShiftPlayerTimetableSummary = {
+  blockId?: string | null;
+  blockPublicId?: string | null;
+  tripId?: string | number | null;
+  tripPublicId?: string | null;
+  status?: ShiftTimetableTripStatus | string | null;
+  routeCode?: string | null;
+  scheduledDepartureAt?: string | null;
+  nextTimepoint?: string | null;
+  nextTimepointScheduledAt?: string | null;
+  scheduledAt?: string | null;
+  etaAt?: string | null;
+  deviationSeconds?: number | null;
+  timingState?: ShiftTimetableTimingState | null;
+  recoveryUntil?: string | null;
+  recoveryEndsAt?: string | null;
+  holdUntil?: string | null;
+  holdSeconds?: number | null;
+  followingTrip?: {
+    tripId?: string | number | null;
+    routeCode?: string | null;
+    scheduledDepartureAt?: string | null;
+    direction?: string | null;
+    destination?: string | null;
+  } | null;
+};
+
+export type ShiftTimetableStopTime = {
+  id?: string | number;
+  stopSequence: number;
+  sequence?: number;
+  stopName: string;
+  stopCode?: string | null;
+  scheduledArrivalAt?: string | null;
+  scheduledDepartureAt?: string | null;
+  actualArrivalAt?: string | null;
+  actualDepartureAt?: string | null;
+  dwellSeconds?: number | null;
+  deviationSeconds?: number | null;
+  timingState?: ShiftTimetableTimingState | null;
+  isTimepoint?: boolean;
+  source?: string | null;
+  confidence?: string | null;
+};
+
+export type ShiftTimetableTrip = {
+  id: string | number;
+  publicId?: string | null;
+  blockId?: string | null;
+  blockDatabaseId?: string | number | null;
+  blockPublicId?: string | null;
+  routeCode: string;
+  routeFamily: string;
+  direction?: string | null;
+  origin?: string | null;
+  destination?: string | null;
+  status: ShiftTimetableTripStatus | string;
+  scheduledDepartureAt: string;
+  scheduledArrivalAt?: string | null;
+  actualDepartureAt?: string | null;
+  actualArrivalAt?: string | null;
+  operatorRobloxUserId?: number | null;
+  operatorUsername?: string | null;
+  operatorDisplayName?: string | null;
+  vehicle?: string | null;
+  bus?: string | null;
+  currentStop?: string | null;
+  nextTimepoint?: string | null;
+  nextTimepointScheduledAt?: string | null;
+  etaAt?: string | null;
+  deviationSeconds?: number | null;
+  timingState?: ShiftTimetableTimingState | null;
+  headwaySeconds?: number | null;
+  plannedHeadwaySeconds?: number | null;
+  headwayState?: ShiftTimetableHeadwayState | null;
+  recoveryUntil?: string | null;
+  holdSeconds?: number | null;
+  isExtra?: boolean;
+  countsForReliability?: boolean;
+  version: number;
+  stops?: ShiftTimetableStopTime[];
+};
+
+export type ShiftTimetableBlock = {
+  id: string | number;
+  publicId?: string | null;
+  routeFamily?: string | null;
+  status: ShiftTimetableBlockStatus | string;
+  operatorRobloxUserId?: number | null;
+  operatorUsername?: string | null;
+  operatorDisplayName?: string | null;
+  vehicle?: string | null;
+  currentTripId?: string | number | null;
+  nextTripId?: string | number | null;
+  followingTripId?: string | number | null;
+  attentionReason?: string | null;
+  recoveryUntil?: string | null;
+  version: number;
+  tripIds?: Array<string | number>;
+};
+
+export type ShiftTimetableRouteFamily = {
+  routeFamily: string;
+  outboundRouteCode: string;
+  inboundRouteCode: string;
+  headwaySeconds: number;
+  outboundHeadwaySeconds?: number | null;
+  inboundHeadwaySeconds?: number | null;
+  recoverySeconds?: number | null;
+  status: "active" | "paused" | string;
+  enabled?: boolean;
+  requiredBuses?: number;
+  version?: number;
+};
+
+export type ShiftDispatchTimetable = {
+  shiftId: string;
+  serverKey: string | null;
+  generatedAt: string;
+  freshness: "fresh" | "stale" | string;
+  service: {
+    id?: string | null;
+    status: ShiftTimetablePlanStatus | "not_started" | string;
+    version: number;
+    startedAt?: string | null;
+    firstDepartureAt?: string | null;
+    horizonEndsAt?: string | null;
+    leadTimeSeconds: number;
+  };
+  summary: {
+    requiredBuses: number;
+    activeBuses: number;
+    onTimePercent: number | null;
+    averageDeviationSeconds: number | null;
+    worstDelaySeconds: number | null;
+    missedTrips: number;
+    bunchedTrips: number;
+    gappedTrips: number;
+  };
+  routeFamilies: ShiftTimetableRouteFamily[];
+  blocks: ShiftTimetableBlock[];
+  trips: ShiftTimetableTrip[];
+  groups: {
+    needsOperator: Array<string | number>;
+    active: Array<string | number>;
+    upcoming: Array<string | number>;
+    completed: Array<string | number>;
+    missedCancelled: Array<string | number>;
+    attention: Array<string | number>;
+  };
+};
+
+export type ShiftTimetablePatternStop = {
+  sequence?: number;
+  stopSequence: number;
+  stopName: string;
+  stopCode?: string | null;
+  arrivalOffsetSeconds: number;
+  departureOffsetSeconds: number;
+  dwellSeconds: number;
+  isTimepoint: boolean;
+  snapDistanceStuds?: number | null;
+  snapDistanceWorld?: number | null;
+  sourceOffsetSeconds?: number | null;
+  runningAllowanceSeconds?: number | null;
+  requiresReview?: boolean;
+  endpointAdjustmentSeconds?: number | null;
+  confidence?: string | null;
+};
+
+export type ShiftTimetablePattern = {
+  id?: string | number;
+  routeCode: string;
+  routeFamily: string;
+  direction?: string | null;
+  origin?: string | null;
+  destination?: string | null;
+  revision: number;
+  status?: "draft" | "published" | "retired" | string;
+  sourceRuntimeSeconds?: number | null;
+  publishedRuntimeSeconds?: number | null;
+  runningTimeAllowancePercent?: number | null;
+  runningAllowancePercent?: number | null;
+  defaultDwellSeconds?: number | null;
+  recoverySeconds?: number | null;
+  needsEndpointReview?: boolean;
+  warnings?: Array<string | Record<string, unknown>>;
+  sourceHash?: string | null;
+  sourceCapturedAt?: string | null;
+  createdAt?: string | null;
+  publishedAt?: string | null;
+  stops: ShiftTimetablePatternStop[];
+  audit?: {
+    sourcePointCount?: number | null;
+    resolvedStopCount?: number | null;
+    maximumSampleGapSeconds?: number | null;
+    maximumSnapDistanceStuds?: number | null;
+    endpointAdjustmentSeconds?: number | null;
+    warnings?: Array<string | Record<string, unknown>>;
+  } | null;
+};
+
+export type ShiftTimetableCalibrationSuggestion = {
+  routeCode: string;
+  eligible: boolean;
+  cleanTripCount: number;
+  minimumTrips: number;
+  stops: Array<{
+    stopSequence: number;
+    stopCode?: string | null;
+    suggestedArrivalOffsetSeconds: number;
+    sampleCount: number;
+  }>;
+};
+
+export type ShiftTimetableRetimePreview = {
+  tripId: string | number;
+  deltaSeconds: number;
+  cascade: boolean;
+  affectedTrips: Array<{
+    tripId: string | number;
+    scheduledDepartureAt: string;
+    scheduledArrivalAt: string;
+  }>;
+  conflicts: Array<
+    | { type: "headway"; tripId: string | number; conflictingTripId: string | number; headwaySeconds: number; plannedHeadwaySeconds: number }
+    | { type: "block_recovery"; tripId: string | number; previousTripId: string | number; shortfallSeconds: number }
+  >;
+  requiresConfirmation: boolean;
+};
+
+export type ShiftTimetablePlanDraft = {
+  id?: string | number | null;
+  shiftId: string;
+  status: ShiftTimetablePlanStatus | string;
+  version: number;
+  leadTimeSeconds: number;
+  totalRequiredBuses?: number | null;
+  requiredBuses?: number | null;
+  routes: ShiftTimetableRouteFamily[];
+  patterns?: ShiftTimetablePattern[];
+  updatedAt?: string | null;
+};
+
+export type ShiftTimetableDefinition = {
+  shift: CurrentShift;
+  plan: Omit<ShiftTimetablePlanDraft, "routes"> & {
+    horizonSeconds?: number;
+    serviceStartedAt?: string | null;
+    firstDepartureAt?: string | null;
+    generatedThrough?: string | null;
+    closedAt?: string | null;
+    createdAt?: string | null;
+    publishedAt?: string | null;
+  };
+  routes: Array<ShiftTimetableRouteFamily & {
+    id?: string | number;
+    outboundPatternId?: string | number;
+    inboundPatternId?: string | number;
+    effectiveAt?: string | null;
+    outboundPattern?: ShiftTimetablePattern | null;
+    inboundPattern?: ShiftTimetablePattern | null;
+  }>;
+};
+
+export type ShiftOperatorTimetable = {
+  shiftId: string;
+  serverKey: string | null;
+  serverTime: string;
+  serviceState: ShiftTimetablePlanStatus | string;
+  version: number;
+  operator: (ShiftPlayerTimetableSummary & { robloxUserId?: number }) | null;
+  history: ShiftTimetableTrip[];
+};
+
 export type ShiftDispatchEvent = {
   id: number;
   gameSlug: string;
@@ -539,8 +853,9 @@ function getFriendlyShiftErrorMessage(status: number, body: Record<string, unkno
 async function fetchShiftJson<T>(
   path: string,
   options: {
-    method?: "GET" | "POST" | "PATCH";
+    method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
     body?: unknown;
+    idempotencyKey?: string;
   } = {},
 ) {
   let response: Response;
@@ -548,7 +863,10 @@ async function fetchShiftJson<T>(
   try {
     response = await fetch(`${shiftsConfig.shiftsApiUrl}${path}`, {
       method: options.method ?? "GET",
-      headers: options.body ? { "Content-Type": "application/json" } : undefined,
+      headers: {
+        ...(options.body ? { "Content-Type": "application/json" } : {}),
+        ...(options.idempotencyKey ? { "Idempotency-Key": options.idempotencyKey } : {}),
+      },
       body: options.body ? JSON.stringify(options.body) : undefined,
       credentials: "include",
     });
@@ -643,13 +961,305 @@ export async function assignShiftDispatchRoute(
   id: string,
   robloxUserId: number,
   routeCode: string,
+  timetable?: {
+    scheduledTripId?: string | null;
+    blockId?: string | null;
+    expectedDepartureAt?: string | null;
+  },
 ) {
   return fetchShiftJson<{ assignment: ShiftRouteAssignment }>(
     `/shifts/${encodeURIComponent(id)}/dispatch/players/${encodeURIComponent(robloxUserId)}/route-assignment`,
     {
       method: "POST",
-      body: { routeCode },
+      body: {
+        routeCode,
+        scheduledTripId: timetable?.scheduledTripId ?? null,
+        blockId: timetable?.blockId ?? null,
+        expectedDepartureAt: timetable?.expectedDepartureAt ?? null,
+      },
     },
+  );
+}
+
+function createIdempotencyKey(prefix: string) {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `${prefix}-${crypto.randomUUID()}`;
+  }
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function assertSupportedTimetableRoute(routeCode: string) {
+  const normalized = String(routeCode).trim();
+  if (!(LOWER_MYSTIC_TIMETABLE_ROUTE_CODES as readonly string[]).includes(normalized)) {
+    throw new Error(`Route ${normalized || "N/A"} is not supported by the Lower Mystic timetable.`);
+  }
+  return normalized as LowerMysticTimetableRouteCode;
+}
+
+export async function getShiftDispatchTimetable(id: string) {
+  return fetchShiftJson<ShiftDispatchTimetable>(
+    `/shifts/${encodeURIComponent(id)}/dispatch/timetable`,
+  );
+}
+
+export async function getShiftDispatchTimetableTrip(id: string, tripId: string | number) {
+  return fetchShiftJson<{
+    trip: ShiftTimetableTrip;
+    service: ShiftDispatchTimetable["service"];
+  }>(
+    `/shifts/${encodeURIComponent(id)}/dispatch/timetable/trips/${encodeURIComponent(tripId)}`,
+  );
+}
+
+export async function getShiftTimetable(id: string) {
+  const response = await fetchShiftJson<{ timetable: ShiftTimetableDefinition }>(
+    `/shifts/${encodeURIComponent(id)}/timetable`,
+  );
+  return response.timetable;
+}
+
+export async function updateShiftTimetableDraft(
+  id: string,
+  body: {
+    version: number;
+    leadTimeSeconds: number;
+    routes: Array<{
+      routeFamily: string;
+      enabled: boolean;
+      headwaySeconds: number;
+      outboundHeadwaySeconds?: number | null;
+      inboundHeadwaySeconds?: number | null;
+      recoverySeconds?: number | null;
+    }>;
+  },
+) {
+  const response = await fetchShiftJson<{ timetable: ShiftTimetableDefinition }>(`/shifts/${encodeURIComponent(id)}/timetable/draft`, {
+    method: "PUT",
+    body,
+    idempotencyKey: createIdempotencyKey("timetable-draft"),
+  });
+  return response.timetable;
+}
+
+export async function publishShiftTimetable(id: string, version: number) {
+  const response = await fetchShiftJson<{ timetable: ShiftTimetableDefinition }>(`/shifts/${encodeURIComponent(id)}/timetable/publish`, {
+    method: "POST",
+    body: { version },
+    idempotencyKey: createIdempotencyKey("timetable-publish"),
+  });
+  return response.timetable;
+}
+
+export async function startShiftTimetableService(id: string, version: number) {
+  const response = await fetchShiftJson<{ timetable: ShiftDispatchTimetable }>(
+    `/shifts/${encodeURIComponent(id)}/timetable/start-service`,
+    {
+      method: "POST",
+      body: { version },
+      idempotencyKey: createIdempotencyKey("timetable-start"),
+    },
+  );
+  return response.timetable;
+}
+
+export async function getShiftTimetablePatterns() {
+  const response = await fetchShiftJson<{ patterns?: ShiftTimetablePattern[] } | ShiftTimetablePattern[]>(
+    "/shifts/timetable/patterns",
+  );
+  const patterns = Array.isArray(response) ? response : response.patterns || [];
+  return patterns.filter((pattern) =>
+    (LOWER_MYSTIC_TIMETABLE_ROUTE_CODES as readonly string[]).includes(String(pattern.routeCode)),
+  );
+}
+
+export async function getShiftTimetableCalibration(routeCode: string) {
+  const supportedRoute = assertSupportedTimetableRoute(routeCode);
+  const response = await fetchShiftJson<{ suggestion: ShiftTimetableCalibrationSuggestion }>(
+    `/shifts/timetable/patterns/${encodeURIComponent(supportedRoute)}/calibration`,
+  );
+  return response.suggestion;
+}
+
+export async function createShiftTimetablePatternRevision(
+  routeCode: string,
+  body: {
+    baseRevision?: number;
+    runningTimeAllowancePercent?: number;
+    recoverySeconds: number;
+    publish?: boolean;
+    note?: string | null;
+    warnings?: string[];
+    stops: Array<{
+      stopSequence: number;
+      arrivalOffsetSeconds?: number;
+      departureOffsetSeconds?: number;
+      dwellSeconds?: number;
+      isTimepoint?: boolean;
+      endpointAdjustmentSeconds?: number | null;
+      requiresReview?: boolean;
+    }>;
+  },
+) {
+  const supportedRoute = assertSupportedTimetableRoute(routeCode);
+  return fetchShiftJson<{ pattern: ShiftTimetablePattern }>(
+    `/shifts/timetable/patterns/${encodeURIComponent(supportedRoute)}/revisions`,
+    {
+      method: "POST",
+      body,
+      idempotencyKey: createIdempotencyKey(`pattern-${supportedRoute}`),
+    },
+  );
+}
+
+type TimetableMutationResponse = { timetable: ShiftDispatchTimetable } | ShiftDispatchTimetable;
+
+function normalizeTimetableMutationResponse(response: TimetableMutationResponse) {
+  return "timetable" in response ? response.timetable : response;
+}
+
+async function mutateShiftTimetable(
+  path: string,
+  body: Record<string, unknown>,
+  keyPrefix: string,
+) {
+  const response = await fetchShiftJson<TimetableMutationResponse>(path, {
+    method: "POST",
+    body,
+    idempotencyKey: createIdempotencyKey(keyPrefix),
+  });
+  return normalizeTimetableMutationResponse(response);
+}
+
+export async function assignShiftTimetableTrip(
+  shiftId: string,
+  tripId: string | number,
+  body: { robloxUserId: number; version: number; note?: string | null },
+) {
+  return mutateShiftTimetable(
+    `/shifts/${encodeURIComponent(shiftId)}/dispatch/timetable/trips/${encodeURIComponent(tripId)}/assign`,
+    body,
+    "trip-assign",
+  );
+}
+
+export async function retimeShiftTimetableTrip(
+  shiftId: string,
+  tripId: string | number,
+  body: {
+    version: number;
+    scheduledDepartureAt?: string;
+    delaySeconds?: number;
+    cascade: true;
+    confirmConflicts?: boolean;
+    note?: string | null;
+  },
+) {
+  return mutateShiftTimetable(
+    `/shifts/${encodeURIComponent(shiftId)}/dispatch/timetable/trips/${encodeURIComponent(tripId)}/retime`,
+    body,
+    "trip-retime",
+  );
+}
+
+export async function previewShiftTimetableTripRetime(
+  shiftId: string,
+  tripId: string | number,
+  body: { version: number; scheduledDepartureAt?: string; delaySeconds?: number; cascade: true },
+) {
+  const response = await fetchShiftJson<{ preview: ShiftTimetableRetimePreview }>(
+    `/shifts/${encodeURIComponent(shiftId)}/dispatch/timetable/trips/${encodeURIComponent(tripId)}/retime-preview`,
+    { method: "POST", body },
+  );
+  return response.preview;
+}
+
+export async function cancelShiftTimetableTrip(
+  shiftId: string,
+  tripId: string | number,
+  body: { version: number; note?: string | null },
+) {
+  return mutateShiftTimetable(
+    `/shifts/${encodeURIComponent(shiftId)}/dispatch/timetable/trips/${encodeURIComponent(tripId)}/cancel`,
+    body,
+    "trip-cancel",
+  );
+}
+
+export async function createExtraShiftTimetableTrip(
+  shiftId: string,
+  body: {
+    version: number;
+    routeCode: string;
+    scheduledDepartureAt: string;
+    robloxUserId?: number | null;
+    note?: string | null;
+  },
+) {
+  return mutateShiftTimetable(
+    `/shifts/${encodeURIComponent(shiftId)}/dispatch/timetable/trips/extra`,
+    { ...body, routeCode: assertSupportedTimetableRoute(body.routeCode) },
+    "trip-extra",
+  );
+}
+
+export async function reassignShiftTimetableBlock(
+  shiftId: string,
+  blockId: string | number,
+  body: {
+    robloxUserId: number;
+    effectiveTripId?: string | null;
+    version: number;
+    note?: string | null;
+  },
+) {
+  return mutateShiftTimetable(
+    `/shifts/${encodeURIComponent(shiftId)}/dispatch/timetable/blocks/${encodeURIComponent(blockId)}/reassign`,
+    body,
+    "block-reassign",
+  );
+}
+
+export async function setShiftTimetableBlockPaused(
+  shiftId: string,
+  blockId: string | number,
+  paused: boolean,
+  body: { version: number; note?: string | null },
+) {
+  return mutateShiftTimetable(
+    `/shifts/${encodeURIComponent(shiftId)}/dispatch/timetable/blocks/${encodeURIComponent(blockId)}/${paused ? "pause" : "resume"}`,
+    body,
+    paused ? "block-pause" : "block-resume",
+  );
+}
+
+export async function changeShiftTimetableHeadway(
+  shiftId: string,
+  routeFamily: string,
+  body: { headwaySeconds: number; effectiveAt: string; version: number; note?: string | null },
+) {
+  return mutateShiftTimetable(
+    `/shifts/${encodeURIComponent(shiftId)}/dispatch/timetable/routes/${encodeURIComponent(routeFamily)}/headway`,
+    body,
+    "route-headway",
+  );
+}
+
+export async function setShiftTimetableRoutePaused(
+  shiftId: string,
+  routeFamily: string,
+  paused: boolean,
+  body: { version: number; note?: string | null },
+) {
+  return mutateShiftTimetable(
+    `/shifts/${encodeURIComponent(shiftId)}/dispatch/timetable/routes/${encodeURIComponent(routeFamily)}/${paused ? "pause" : "resume"}`,
+    body,
+    paused ? "route-pause" : "route-resume",
+  );
+}
+
+export async function getCurrentOperatorTimetable() {
+  return fetchShiftJson<ShiftOperatorTimetable>(
+    "/shifts/current/operator/timetable",
   );
 }
 

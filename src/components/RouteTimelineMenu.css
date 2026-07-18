@@ -172,6 +172,25 @@
   color: #94a3b8;
 }
 
+.rt-menu__schedule {
+  --timing-color: #94a3b8;
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  gap: 12px;
+  padding: 11px 14px;
+  border-inline: 1px solid rgba(148, 163, 184, .18);
+  border-bottom: 1px solid rgba(148, 163, 184, .18);
+  background: color-mix(in srgb, var(--timing-color) 7%, transparent);
+}
+.rt-menu__schedule--ahead { --timing-color: #38bdf8; }
+.rt-menu__schedule--on_time { --timing-color: #4ade80; }
+.rt-menu__schedule--warning { --timing-color: #fbbf24; }
+.rt-menu__schedule--late { --timing-color: #fb7185; }
+.rt-menu__schedule > div { min-width: 0; display: grid; gap: 3px; }
+.rt-menu__schedule small { color: var(--muted); font-size: 9px; letter-spacing: .07em; text-transform: uppercase; }
+.rt-menu__schedule strong { color: var(--timing-color); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rt-menu__schedule span { color: var(--muted); font-size: 10px; }
+
 /* Stop list */
 .rt-menu__stop-list {
   border: 1px solid rgba(148, 163, 184, 0.18);
@@ -188,7 +207,7 @@
   padding: 0 16px;
   cursor: pointer;
   transition: background 0.15s;
-  min-height: 34px;
+  min-height: 52px;
 }
 
 .rt-menu__stop:hover {
@@ -262,6 +281,22 @@
   animation: rt-status-slide-in 0.4s ease both;
 }
 
+.rt-menu__stop-schedule {
+  padding-right: 4px;
+  color: #93c5fd;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.rt-menu__stop-times { --stop-timing: #94a3b8; width: 154px; flex: 0 0 auto; display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; padding: 5px 7px; border-left: 1px solid rgba(148,163,184,.16); font-variant-numeric: tabular-nums; }
+.rt-menu__stop-times--ahead { --stop-timing: #38bdf8; }
+.rt-menu__stop-times--on_time { --stop-timing: #4ade80; }
+.rt-menu__stop-times--warning { --stop-timing: #fbbf24; }
+.rt-menu__stop-times--late { --stop-timing: #fb7185; }
+.rt-menu__stop-times small, .rt-menu__stop-times strong { grid-column: 1; overflow: hidden; color: var(--muted); font-size: 8px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.rt-menu__stop-times strong { color: var(--text); }
+.rt-menu__stop-times b { grid-column: 2; grid-row: 1 / span 2; align-self: center; color: var(--stop-timing); font-size: 9px; }
+
 @keyframes rt-status-slide-in {
   from {
     opacity: 0;
@@ -288,6 +323,7 @@
     min-height: 40px;
     padding: 0 12px;
   }
+  .rt-menu__stop-times { width: 132px; }
 
   .rt-menu__route-header {
     padding: 12px;

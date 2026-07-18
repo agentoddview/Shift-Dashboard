@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { Bus, Crosshair, MapPin, MessagesSquare, TriangleAlert, X } from "lucide-react";
+import { Bus, Clock3, Crosshair, MapPin, MessagesSquare, TriangleAlert, X } from "lucide-react";
 import { shouldIncludeRunInRouteRunsList } from "../api/routeRuns";
 import type { Player } from "../dashboard";
 import { useRouteRuns } from "../hooks/useRouteRuns";
@@ -7,6 +7,7 @@ import { useTheme } from "../ThemeContext";
 import { buildRouteProgressFromLiveData } from "../routeProgress/routeProgress";
 import { getBusImageSrc, prettifyBusName } from "../utils/busImages";
 import { nameColorForPlayer } from "../utils/nameColor";
+import { formatDeviation, formatLocalTime, formatDurationSeconds, timingStateLabel } from "../utils/timetable";
 import { Avatar } from "./Avatar";
 import RouteProgressRing from "./RouteProgressRing";
 import "./LivePlayerMenu.css";
@@ -141,6 +142,12 @@ export const LivePlayerMenu: React.FC<LivePlayerMenuProps> = ({
     Number.isFinite(player.position.mapX) &&
     typeof player?.position?.mapY === "number" &&
     Number.isFinite(player.position.mapY);
+  const timetable = player?.timetable ?? null;
+  const scheduleTone = timetable?.timingState || "no_data";
+  const recoveryEndsAt = timetable?.recoveryEndsAt || timetable?.recoveryUntil;
+  const recoverySeconds = recoveryEndsAt
+    ? Math.max(0, Math.round((Date.parse(recoveryEndsAt) - Date.now()) / 1000))
+    : null;
 
   const profileNameColor = useMemo(
     () =>
@@ -256,6 +263,44 @@ export const LivePlayerMenu: React.FC<LivePlayerMenuProps> = ({
                 </div>
               </div>
             </section>
+
+            {timetable ? (
+              <section className={`live-player-menu__schedule live-player-menu__schedule--${scheduleTone}`} aria-label="Schedule adherence">
+                <header className="live-player-menu__schedule-header">
+                  <span><Clock3 size={14} /> Schedule</span>
+                  <strong>{timingStateLabel(timetable.timingState)} · {formatDeviation(timetable.deviationSeconds)}</strong>
+                </header>
+                <div className="live-player-menu__schedule-primary">
+                  <div>
+                    <small>Block / run</small>
+                    <strong>{timetable.blockPublicId || timetable.blockId || "N/A"} · {timetable.tripPublicId || timetable.tripId || "N/A"}</strong>
+                  </div>
+                  <div>
+                    <small>Departure</small>
+                    <strong>{formatLocalTime(timetable.scheduledDepartureAt)}</strong>
+                  </div>
+                </div>
+                <div className="live-player-menu__schedule-next">
+                  <div>
+                    <small>Next timepoint</small>
+                    <strong>{timetable.nextTimepoint || "N/A"}</strong>
+                  </div>
+                  <span>
+                    Due {formatLocalTime(timetable.nextTimepointScheduledAt)}
+                    {timetable.etaAt ? ` · ETA ${formatLocalTime(timetable.etaAt)}` : ""}
+                  </span>
+                </div>
+                {typeof timetable.holdSeconds === "number" && timetable.holdSeconds > 0 ? (
+                  <p className="live-player-menu__schedule-cue live-player-menu__schedule-cue--hold">
+                    Advisory hold {formatDurationSeconds(timetable.holdSeconds)}
+                  </p>
+                ) : recoverySeconds !== null && recoverySeconds > 0 ? (
+                  <p className="live-player-menu__schedule-cue">
+                    Terminal recovery {formatDurationSeconds(recoverySeconds)} remaining
+                  </p>
+                ) : null}
+              </section>
+            ) : null}
 
             <section className="live-player-menu__tile-grid">
               <article className="live-player-menu__tile live-player-menu__tile--wide">

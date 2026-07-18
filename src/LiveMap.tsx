@@ -183,6 +183,7 @@ const LiveMap: React.FC<LiveMapProps> = ({
         freedriveEnabled: player.freedriveEnabled ?? null,
         conversationUnreadCount: player.conversationUnreadCount ?? 0,
         conversationHasUnreadAlert: player.conversationHasUnreadAlert ?? false,
+        timetable: player.timetable ?? null,
       };
     });
   }, [currentServer]);

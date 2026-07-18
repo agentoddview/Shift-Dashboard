@@ -49,6 +49,7 @@ import { useGame } from "../GameContext";
 import { PlayerMarkerOverlay } from "../components/PlayerMarkerOverlay";
 import type { DispatchMapPreferences } from "./mapDisplayPreferences";
 import type { DispatchTrailRun } from "../api/dispatchTrails";
+import type { ShiftPlayerTimetableSummary } from "../shifts";
 
 export type LiveMapPlayer = {
   userId: number;
@@ -72,6 +73,7 @@ export type LiveMapPlayer = {
   freedriveEnabled?: boolean | null;
   conversationUnreadCount?: number;
   conversationHasUnreadAlert?: boolean;
+  timetable?: ShiftPlayerTimetableSummary | null;
 };
 
 export type DotSize = "small" | "medium" | "large";

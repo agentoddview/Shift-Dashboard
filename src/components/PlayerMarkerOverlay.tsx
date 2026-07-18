@@ -2,6 +2,8 @@ import { useMemo, type CSSProperties } from "react";
 import { BusFront } from "lucide-react";
 import { buildRouteProgressFromLiveData } from "../routeProgress/routeProgress";
 import { getBusImageSrc, prettifyBusName } from "../utils/busImages";
+import type { ShiftPlayerTimetableSummary } from "../shifts";
+import { formatDeviation, timingStateLabel } from "../utils/timetable";
 import {
   BUS_PREVIEW_DIMENSIONS,
   MARKER_FIELD_ORDER,
@@ -28,6 +30,7 @@ export type MarkerOverlayPlayer = {
   freedriveEnabled?: boolean | null;
   conversationUnreadCount?: number;
   conversationHasUnreadAlert?: boolean;
+  timetable?: ShiftPlayerTimetableSummary | null;
 };
 
 function finiteNumber(value: unknown) {
@@ -52,6 +55,9 @@ function fieldValues(player: MarkerOverlayPlayer, progressLabel: string) {
     vehicle: vehicle ? `Vehicle ${vehicle}` : "N/A",
     miles: miles === null ? "N/A" : `${miles.toFixed(2)} mi`,
     speed: speed === null ? "N/A" : `${Math.round(speed)} mph`,
+    scheduleAdherence: player.timetable
+      ? `${timingStateLabel(player.timetable.timingState)} · ${formatDeviation(player.timetable.deviationSeconds)}`
+      : "N/A",
   } satisfies Record<MarkerFieldKey, string>;
 }
 

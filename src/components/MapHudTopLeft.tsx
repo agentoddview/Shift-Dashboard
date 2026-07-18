@@ -5,8 +5,8 @@ type MapHudTopLeftProps = {
   title?: string;
   eyebrow?: string;
   onBack: () => void;
-  activePage?: "dispatch" | "routes";
-  onPageChange?: (page: "dispatch" | "routes") => void;
+  activePage?: "dispatch" | "routes" | "timetables";
+  onPageChange?: (page: "dispatch" | "routes" | "timetables") => void;
 };
 
 const MapHudTopLeft: React.FC<MapHudTopLeftProps> = ({
@@ -46,6 +46,14 @@ const MapHudTopLeft: React.FC<MapHudTopLeftProps> = ({
         onClick={() => onPageChange?.("routes")}
       >
         Routes
+      </button>
+      <button
+        type="button"
+        className={`nav-link${activePage === "timetables" ? " nav-link--active" : ""}`}
+        aria-current={activePage === "timetables" ? "page" : undefined}
+        onClick={() => onPageChange?.("timetables")}
+      >
+        Timetables
       </button>
     </nav>
   </div>

@@ -206,6 +206,22 @@
   white-space: nowrap;
 }
 
+.stop-select__bus-meta {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stop-select__bus-meta strong { color: #bfdbfe; font-size: 11px; }
+.theme-light .stop-select__bus-meta strong { color: #1d4ed8; }
+.stop-select__timing { color: var(--muted); }
+.stop-select__timing--ahead { color: #7dd3fc; }
+.stop-select__timing--on_time { color: #86efac; }
+.stop-select__timing--warning { color: #fde68a; }
+.stop-select__timing--late { color: #fda4af; }
+
 .stop-select__passed summary {
   cursor: pointer;
   font-size: 12px;
