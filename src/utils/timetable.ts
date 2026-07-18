@@ -80,23 +80,55 @@ export function timingStateLabel(value: unknown) {
   return TIMING_STATE_LABELS[normalizeTimingState(value)];
 }
 
-export function confirmedTimingLabel(
+export function timetableProgressSourceLabel(value: string | null | undefined) {
+  const normalized = String(value || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  if (!normalized) return "Timetable route progress";
+  if (["live_progress", "live_stop", "live_reported", "stop_changed", "server_reported"].includes(normalized)) {
+    return "Live route report";
+  }
+  if (["route_progress", "trip_event", "telemetry", "vehicle_telemetry"].includes(normalized)) {
+    return "Vehicle route progress";
+  }
+  if (normalized === "motion") return "Movement-confirmed route progress";
+  if (["reconciled", "reconciled_stop", "reconciled_route_progress"].includes(normalized)) {
+    return "Reconciled route progress";
+  }
+  if (["inferred", "inferred_progress", "inferred_departure"].includes(normalized)) {
+    return "Inferred route progress";
+  }
+  if (["exact", "recorded"].includes(normalized)) return "Recorded route progress";
+  if (normalized.includes("door")) return "Vehicle service event";
+  return normalized
+    .replace(/_+/g, " ")
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+export function formatTimetableProgressSource(
+  source: string | null | undefined,
+  observedAt?: string | null,
+) {
+  const label = timetableProgressSourceLabel(source);
+  const observed = formatLocalTime(observedAt, true);
+  return observed === "—" ? label : `${label} · ${observed}`;
+}
+
+export function routeProgressTimingLabel(
   timingState: unknown,
   deviationSeconds: number | null | undefined,
   tripStatus?: string | null,
 ) {
   if (typeof deviationSeconds === "number" && Number.isFinite(deviationSeconds)) {
     const normalizedState = normalizeTimingState(timingState);
-    const label = normalizedState === "no_data" ? "Confirmed" : timingStateLabel(normalizedState);
+    const label = normalizedState === "no_data" ? "Route progress" : timingStateLabel(normalizedState);
     return `${label} · ${formatDeviation(deviationSeconds)}`;
   }
 
   const normalizedStatus = String(tripStatus || "").trim().toLowerCase();
-  if (normalizedStatus === "active") return "Awaiting verified stop event";
+  if (normalizedStatus === "active") return "Awaiting route progress";
   if (["scheduled", "reserved", "overdue", "extra"].includes(normalizedStatus)) {
-    return "Awaiting verified departure";
+    return "Awaiting route departure";
   }
-  return "No verified timing";
+  return "No route timing yet";
 }
 
 export function tripStatusLabel(value: ShiftTimetableTripStatus | string | null | undefined) {

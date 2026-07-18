@@ -188,7 +188,9 @@
 .timetable-trip-inspector__operator small { color: var(--muted); font-size: 9px; }
 .timetable-trip-inspector__facts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .timetable-trip-inspector__facts div { min-width: 0; display: grid; gap: 3px; padding: 8px; border: 1px solid var(--border); border-radius: 9px; }
+.timetable-trip-inspector__facts .timetable-trip-inspector__fact--primary { grid-column: 1 / -1; }
 .timetable-trip-inspector__facts strong { overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.timetable-trip-inspector__fact-source { overflow: hidden; color: var(--muted); font-size: 8px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
 .timetable-trip-inspector__actions > div { display: flex; flex-wrap: wrap; gap: 5px; }
 .timetable-trip-inspector__actions button { min-height: 32px; display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: rgba(255,255,255,.04); color: inherit; cursor: pointer; font-size: 10px; }
 .timetable-trip-inspector__actions button.is-danger { border-color: rgba(251,113,133,.34); color: #fda4af; }

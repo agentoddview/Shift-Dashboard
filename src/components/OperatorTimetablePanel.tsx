@@ -6,12 +6,13 @@ import {
   type ShiftOperatorTimetable,
 } from "../shifts";
 import {
-  confirmedTimingLabel,
   formatDeviation,
   formatDurationSeconds,
   formatLocalDateTime,
   formatLocalTime,
+  formatTimetableProgressSource,
   normalizeTimingState,
+  routeProgressTimingLabel,
   tripStatusLabel,
 } from "../utils/timetable";
 
@@ -62,7 +63,9 @@ export default function OperatorTimetablePanel({ theme }: OperatorTimetablePanel
 
   const current = data?.operator || null;
   const timingState = normalizeTimingState(current?.timingState);
-  const timingSummary = confirmedTimingLabel(current?.timingState, current?.deviationSeconds, current?.status);
+  const timingSummary = routeProgressTimingLabel(current?.timingState, current?.deviationSeconds, current?.status);
+  const progressSource = formatTimetableProgressSource(current?.progressSource, current?.progressObservedAt);
+  const currentRouteStop = current?.currentStop || current?.confirmedStopCode || null;
   const recoveryEndsAt = current?.recoveryActive === true
     ? current.recoveryEndsAt || current.recoveryUntil
     : null;
@@ -112,10 +115,11 @@ export default function OperatorTimetablePanel({ theme }: OperatorTimetablePanel
               </div>
               <h3 className="mt-4 text-2xl font-semibold tracking-[-0.025em]">{current.origin || "Origin"} <span className={muted}>→</span> {current.destination || "Destination"}</h3>
               <p className={`mt-2 text-sm ${muted}`}>Block {current.blockPublicId || current.blockId || "N/A"} · Run {current.tripPublicId || current.tripId || "N/A"}</p>
+              {currentRouteStop ? <p className={`mt-1 text-xs ${muted}`}>Current route stop: <strong className="font-semibold text-current">{currentRouteStop}</strong> · {progressSource}</p> : null}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-xl border border-current/10 p-3"><small className={`block text-[10px] uppercase tracking-[0.08em] ${muted}`}>Departure</small><strong className="mt-1 block text-xl tabular-nums">{formatLocalTime(current.scheduledDepartureAt)}</strong><span className={`text-xs ${muted}`}>{countdownUntil(current.scheduledDepartureAt, clock)}</span></div>
-              <div className="rounded-xl border border-current/10 p-3"><small className={`block text-[10px] uppercase tracking-[0.08em] ${muted}`}>Confirmed</small><strong className="mt-1 block text-xl tabular-nums">{formatDeviation(current.deviationSeconds)}</strong><span className={`text-xs ${muted}`}>{timingSummary}</span></div>
+              <div className="rounded-xl border border-current/10 p-3"><small className={`block text-[10px] uppercase tracking-[0.08em] ${muted}`}>Route timing</small><strong className="mt-1 block text-xl tabular-nums">{formatDeviation(current.deviationSeconds)}</strong><span className={`text-xs ${muted}`}>{timingSummary}</span></div>
             </div>
           </section>
 
@@ -129,7 +133,7 @@ export default function OperatorTimetablePanel({ theme }: OperatorTimetablePanel
           <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className={`rounded-xl border p-4 ${subSurface}`}><small className={`uppercase tracking-[0.08em] ${muted}`}>Next timepoint</small><strong className="mt-2 block">{current.nextTimepoint || "Not reported"}</strong></div>
             <div className={`rounded-xl border p-4 ${subSurface}`}><small className={`uppercase tracking-[0.08em] ${muted}`}>Scheduled</small><strong className="mt-2 block tabular-nums">{formatLocalTime(current.nextTimepointScheduledAt || current.scheduledAt)}</strong></div>
-            <div className={`rounded-xl border p-4 ${subSurface}`}><small className={`uppercase tracking-[0.08em] ${muted}`}>Estimated arrival</small><strong className="mt-2 block tabular-nums">{formatLocalTime(current.etaAt)}</strong><span className={`text-xs ${muted}`}>Estimate, not confirmed adherence</span></div>
+            <div className={`rounded-xl border p-4 ${subSurface}`}><small className={`uppercase tracking-[0.08em] ${muted}`}>Estimated arrival</small><strong className="mt-2 block tabular-nums">{formatLocalTime(current.etaAt)}</strong><span className={`text-xs ${muted}`}>Estimate, separate from observed route progress</span></div>
             <div className={`rounded-xl border p-4 ${subSurface}`}><small className={`uppercase tracking-[0.08em] ${muted}`}>Following trip</small><strong className="mt-2 block">{current.followingTrip?.routeCode ? `Route ${current.followingTrip.routeCode}` : "Not assigned"}</strong><span className={`text-xs ${muted}`}>{formatLocalTime(current.followingTrip?.scheduledDepartureAt)}</span></div>
           </section>
 

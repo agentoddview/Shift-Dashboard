@@ -458,6 +458,13 @@ export type ShiftPlayerTimetableSummary = {
   etaAt?: string | null;
   deviationSeconds?: number | null;
   timingState?: ShiftTimetableTimingState | null;
+  currentStop?: string | null;
+  liveStopCode?: string | null;
+  confirmedStopCode?: string | null;
+  progressSource?: string | null;
+  progressObservedAt?: string | null;
+  departureSource?: string | null;
+  departureObservedAt?: string | null;
   recoveryActive?: boolean;
   recoveryUntil?: string | null;
   recoveryEndsAt?: string | null;
@@ -482,6 +489,10 @@ export type ShiftTimetableStopTime = {
   scheduledDepartureAt?: string | null;
   actualArrivalAt?: string | null;
   actualDepartureAt?: string | null;
+  arrivalSource?: string | null;
+  arrivalObservedAt?: string | null;
+  departureSource?: string | null;
+  departureObservedAt?: string | null;
   dwellSeconds?: number | null;
   deviationSeconds?: number | null;
   timingState?: ShiftTimetableTimingState | null;
@@ -514,6 +525,10 @@ export type ShiftTimetableTrip = {
   currentStop?: string | null;
   liveStopCode?: string | null;
   confirmedStopCode?: string | null;
+  progressSource?: string | null;
+  progressObservedAt?: string | null;
+  departureSource?: string | null;
+  departureObservedAt?: string | null;
   nextTimepoint?: string | null;
   nextTimepointScheduledAt?: string | null;
   etaAt?: string | null;

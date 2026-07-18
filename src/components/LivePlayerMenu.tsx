@@ -7,7 +7,7 @@ import { useTheme } from "../ThemeContext";
 import { buildRouteProgressFromLiveData } from "../routeProgress/routeProgress";
 import { getBusImageSrc, prettifyBusName } from "../utils/busImages";
 import { nameColorForPlayer } from "../utils/nameColor";
-import { confirmedTimingLabel, formatLocalTime, formatDurationSeconds } from "../utils/timetable";
+import { routeProgressTimingLabel, formatLocalTime, formatDurationSeconds } from "../utils/timetable";
 import { Avatar } from "./Avatar";
 import RouteProgressRing from "./RouteProgressRing";
 import "./LivePlayerMenu.css";
@@ -145,7 +145,7 @@ export const LivePlayerMenu: React.FC<LivePlayerMenuProps> = ({
   const timetable = player?.timetable ?? null;
   const scheduleTone = timetable?.timingState || "no_data";
   const scheduleStatusLabel = timetable
-    ? confirmedTimingLabel(timetable.timingState, timetable.deviationSeconds, timetable.status)
+    ? routeProgressTimingLabel(timetable.timingState, timetable.deviationSeconds, timetable.status)
     : null;
   const recoveryEndsAt = timetable?.recoveryActive === true
     ? timetable.recoveryEndsAt || timetable.recoveryUntil
@@ -281,7 +281,7 @@ export const LivePlayerMenu: React.FC<LivePlayerMenuProps> = ({
                     <strong>{timetable.blockPublicId || timetable.blockId || "N/A"} · {timetable.tripPublicId || timetable.tripId || "N/A"}</strong>
                   </div>
                   <div>
-                    <small>Departure</small>
+                    <small>Scheduled departure</small>
                     <strong>{formatLocalTime(timetable.scheduledDepartureAt)}</strong>
                   </div>
                 </div>

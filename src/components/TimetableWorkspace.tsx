@@ -49,6 +49,7 @@ import {
   formatDurationSeconds,
   formatLocalDateTime,
   formatLocalTime,
+  formatTimetableProgressSource,
   headwayStateLabel,
   normalizeTimingState,
   timingStateLabel,
@@ -86,7 +87,7 @@ const GROUPS: Array<{ key: GroupKey; label: string; description: string }> = [
   { key: "active", label: "Active now", description: "Trips currently in service." },
   { key: "upcoming", label: "Upcoming", description: "Scheduled departures in the rolling horizon." },
   { key: "attention", label: "Attention", description: "Paused blocks and service exceptions." },
-  { key: "completed", label: "Completed", description: "Verified completed trips." },
+  { key: "completed", label: "Completed", description: "Finished scheduled trips." },
   { key: "missedCancelled", label: "Service exceptions", description: "Each trip retains its exact missed, cancelled, or incomplete status." },
 ];
 
@@ -208,12 +209,18 @@ function TripInspector({
 }) {
   const operatorId = Number(trip.operatorRobloxUserId || 0);
   const mutable = ["scheduled", "reserved", "extra", "overdue"].includes(trip.status);
-  const confirmedStopCode = trip.confirmedStopCode?.trim() || trip.currentStop?.trim() || null;
+  const timetableStopName = trip.currentStop?.trim() || null;
+  const timetableStopCode = trip.confirmedStopCode?.trim() || null;
+  const currentRouteStop = timetableStopName || timetableStopCode;
   const liveStopCode = trip.liveStopCode?.trim() || null;
+  const timetableStopAliases = [timetableStopName, timetableStopCode]
+    .filter((value): value is string => Boolean(value))
+    .map((value) => value.toLocaleLowerCase());
   const liveStopDiffers = Boolean(
     liveStopCode &&
-    liveStopCode.toLocaleLowerCase() !== (confirmedStopCode || "").toLocaleLowerCase(),
+    !timetableStopAliases.includes(liveStopCode.toLocaleLowerCase()),
   );
+  const progressSource = formatTimetableProgressSource(trip.progressSource, trip.progressObservedAt);
   return (
     <aside className="timetable-trip-inspector" aria-label="Trip inspector">
       <header>
@@ -231,12 +238,16 @@ function TripInspector({
           {operatorId > 0 ? <button type="button" onClick={() => onOpenPlayer(operatorId)}><Avatar src={avatarUrl(operatorId)} alt="" /><span><strong>{trip.operatorDisplayName || player?.displayName || trip.operatorUsername || player?.username || `User ${operatorId}`}</strong><small>{trip.vehicle || trip.bus || "Waiting for vehicle"}</small></span><ChevronRight size={15} /></button> : <div><span className="timetable-trip-row__operator-empty"><UserRoundPlus /></span><span><strong>Needs operator</strong><small>Assign before departure</small></span></div>}
         </section>
         <section className="timetable-trip-inspector__facts">
-          {liveStopDiffers ? <div><small>Live reported stop</small><strong title={liveStopCode || undefined}>{liveStopCode}</strong></div> : null}
-          <div><small>Last verified timetable stop</small><strong title={confirmedStopCode || undefined}>{confirmedStopCode || "N/A"}</strong></div>
+          <div className="timetable-trip-inspector__fact--primary">
+            <small>Current route stop</small>
+            <strong title={currentRouteStop || undefined}>{currentRouteStop || "N/A"}</strong>
+            <span className="timetable-trip-inspector__fact-source">{progressSource}</span>
+          </div>
+          {liveStopDiffers ? <div><small>Live reported stop</small><strong title={liveStopCode || undefined}>{liveStopCode}</strong><span className="timetable-trip-inspector__fact-source">Raw reporter value · awaiting route-progress reconciliation</span></div> : null}
           <div><small>Next timepoint</small><strong>{trip.nextTimepoint || "N/A"}</strong></div>
           <div><small>Scheduled</small><strong>{formatLocalTime(trip.nextTimepointScheduledAt)}</strong></div>
           <div><small>Estimated</small><strong>{formatLocalTime(trip.etaAt)}</strong></div>
-          <div><small>Confirmed deviation</small><strong>{formatDeviation(trip.deviationSeconds)}</strong></div>
+          <div><small>Route-progress deviation</small><strong>{formatDeviation(trip.deviationSeconds)}</strong></div>
           <div><small>Headway actual / planned</small><strong>{formatDurationSeconds(trip.headwaySeconds)} / {formatDurationSeconds(trip.plannedHeadwaySeconds)}</strong></div>
         </section>
         <section className="timetable-trip-inspector__actions">
