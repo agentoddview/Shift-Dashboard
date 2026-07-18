@@ -7,7 +7,7 @@ import { useTheme } from "../ThemeContext";
 import { buildRouteProgressFromLiveData } from "../routeProgress/routeProgress";
 import { getBusImageSrc, prettifyBusName } from "../utils/busImages";
 import { nameColorForPlayer } from "../utils/nameColor";
-import { formatDeviation, formatLocalTime, formatDurationSeconds, timingStateLabel } from "../utils/timetable";
+import { confirmedTimingLabel, formatLocalTime, formatDurationSeconds } from "../utils/timetable";
 import { Avatar } from "./Avatar";
 import RouteProgressRing from "./RouteProgressRing";
 import "./LivePlayerMenu.css";
@@ -144,7 +144,12 @@ export const LivePlayerMenu: React.FC<LivePlayerMenuProps> = ({
     Number.isFinite(player.position.mapY);
   const timetable = player?.timetable ?? null;
   const scheduleTone = timetable?.timingState || "no_data";
-  const recoveryEndsAt = timetable?.recoveryEndsAt || timetable?.recoveryUntil;
+  const scheduleStatusLabel = timetable
+    ? confirmedTimingLabel(timetable.timingState, timetable.deviationSeconds, timetable.status)
+    : null;
+  const recoveryEndsAt = timetable?.recoveryActive === true
+    ? timetable.recoveryEndsAt || timetable.recoveryUntil
+    : null;
   const recoverySeconds = recoveryEndsAt
     ? Math.max(0, Math.round((Date.parse(recoveryEndsAt) - Date.now()) / 1000))
     : null;
@@ -268,7 +273,7 @@ export const LivePlayerMenu: React.FC<LivePlayerMenuProps> = ({
               <section className={`live-player-menu__schedule live-player-menu__schedule--${scheduleTone}`} aria-label="Schedule adherence">
                 <header className="live-player-menu__schedule-header">
                   <span><Clock3 size={14} /> Schedule</span>
-                  <strong>{timingStateLabel(timetable.timingState)} · {formatDeviation(timetable.deviationSeconds)}</strong>
+                  <strong>{scheduleStatusLabel}</strong>
                 </header>
                 <div className="live-player-menu__schedule-primary">
                   <div>

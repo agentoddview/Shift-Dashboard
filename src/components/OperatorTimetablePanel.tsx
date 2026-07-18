@@ -6,12 +6,12 @@ import {
   type ShiftOperatorTimetable,
 } from "../shifts";
 import {
+  confirmedTimingLabel,
   formatDeviation,
   formatDurationSeconds,
   formatLocalDateTime,
   formatLocalTime,
   normalizeTimingState,
-  timingStateLabel,
   tripStatusLabel,
 } from "../utils/timetable";
 
@@ -62,7 +62,10 @@ export default function OperatorTimetablePanel({ theme }: OperatorTimetablePanel
 
   const current = data?.operator || null;
   const timingState = normalizeTimingState(current?.timingState);
-  const recoveryEndsAt = current?.recoveryEndsAt || current?.recoveryUntil;
+  const timingSummary = confirmedTimingLabel(current?.timingState, current?.deviationSeconds, current?.status);
+  const recoveryEndsAt = current?.recoveryActive === true
+    ? current.recoveryEndsAt || current.recoveryUntil
+    : null;
   const recoverySeconds = recoveryEndsAt
     ? Math.max(0, Math.round((Date.parse(recoveryEndsAt) - clock) / 1000))
     : 0;
@@ -105,14 +108,14 @@ export default function OperatorTimetablePanel({ theme }: OperatorTimetablePanel
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-lg bg-[#FFC72C] px-3 py-1 text-sm font-bold text-black">{current.routeCode || "N/A"}</span>
                 <span className={`text-xs font-semibold uppercase tracking-[0.08em] ${muted}`}>{current.direction || "Service"}</span>
-                <span className={`rounded-full px-2.5 py-1 text-xs font-semibold timetable-timing--${timingState}`}>{timingStateLabel(timingState)}</span>
+                <span className={`rounded-full px-2.5 py-1 text-xs font-semibold timetable-timing--${timingState}`}>{timingSummary}</span>
               </div>
               <h3 className="mt-4 text-2xl font-semibold tracking-[-0.025em]">{current.origin || "Origin"} <span className={muted}>→</span> {current.destination || "Destination"}</h3>
               <p className={`mt-2 text-sm ${muted}`}>Block {current.blockPublicId || current.blockId || "N/A"} · Run {current.tripPublicId || current.tripId || "N/A"}</p>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-xl border border-current/10 p-3"><small className={`block text-[10px] uppercase tracking-[0.08em] ${muted}`}>Departure</small><strong className="mt-1 block text-xl tabular-nums">{formatLocalTime(current.scheduledDepartureAt)}</strong><span className={`text-xs ${muted}`}>{countdownUntil(current.scheduledDepartureAt, clock)}</span></div>
-              <div className="rounded-xl border border-current/10 p-3"><small className={`block text-[10px] uppercase tracking-[0.08em] ${muted}`}>Confirmed</small><strong className="mt-1 block text-xl tabular-nums">{formatDeviation(current.deviationSeconds)}</strong><span className={`text-xs ${muted}`}>{timingStateLabel(timingState)}</span></div>
+              <div className="rounded-xl border border-current/10 p-3"><small className={`block text-[10px] uppercase tracking-[0.08em] ${muted}`}>Confirmed</small><strong className="mt-1 block text-xl tabular-nums">{formatDeviation(current.deviationSeconds)}</strong><span className={`text-xs ${muted}`}>{timingSummary}</span></div>
             </div>
           </section>
 

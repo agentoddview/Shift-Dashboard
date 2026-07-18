@@ -80,6 +80,25 @@ export function timingStateLabel(value: unknown) {
   return TIMING_STATE_LABELS[normalizeTimingState(value)];
 }
 
+export function confirmedTimingLabel(
+  timingState: unknown,
+  deviationSeconds: number | null | undefined,
+  tripStatus?: string | null,
+) {
+  if (typeof deviationSeconds === "number" && Number.isFinite(deviationSeconds)) {
+    const normalizedState = normalizeTimingState(timingState);
+    const label = normalizedState === "no_data" ? "Confirmed" : timingStateLabel(normalizedState);
+    return `${label} · ${formatDeviation(deviationSeconds)}`;
+  }
+
+  const normalizedStatus = String(tripStatus || "").trim().toLowerCase();
+  if (normalizedStatus === "active") return "Awaiting verified stop event";
+  if (["scheduled", "reserved", "overdue", "extra"].includes(normalizedStatus)) {
+    return "Awaiting verified departure";
+  }
+  return "No verified timing";
+}
+
 export function tripStatusLabel(value: ShiftTimetableTripStatus | string | null | undefined) {
   if (!value) return "Unknown";
   return TRIP_STATUS_LABELS[value] || value.replace(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());

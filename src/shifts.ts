@@ -458,6 +458,7 @@ export type ShiftPlayerTimetableSummary = {
   etaAt?: string | null;
   deviationSeconds?: number | null;
   timingState?: ShiftTimetableTimingState | null;
+  recoveryActive?: boolean;
   recoveryUntil?: string | null;
   recoveryEndsAt?: string | null;
   holdUntil?: string | null;
@@ -511,6 +512,8 @@ export type ShiftTimetableTrip = {
   vehicle?: string | null;
   bus?: string | null;
   currentStop?: string | null;
+  liveStopCode?: string | null;
+  confirmedStopCode?: string | null;
   nextTimepoint?: string | null;
   nextTimepointScheduledAt?: string | null;
   etaAt?: string | null;
@@ -856,6 +859,7 @@ async function fetchShiftJson<T>(
     method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
     body?: unknown;
     idempotencyKey?: string;
+    signal?: AbortSignal;
   } = {},
 ) {
   let response: Response;
@@ -869,8 +873,12 @@ async function fetchShiftJson<T>(
       },
       body: options.body ? JSON.stringify(options.body) : undefined,
       credentials: "include",
+      signal: options.signal,
     });
-  } catch {
+  } catch (error) {
+    if (error && typeof error === "object" && "name" in error && error.name === "AbortError") {
+      throw error;
+    }
     throw new Error("Shift service could not be reached. Check the API deployment and try again.");
   }
 
@@ -1002,12 +1010,17 @@ export async function getShiftDispatchTimetable(id: string) {
   );
 }
 
-export async function getShiftDispatchTimetableTrip(id: string, tripId: string | number) {
+export async function getShiftDispatchTimetableTrip(
+  id: string,
+  tripId: string | number,
+  options: { signal?: AbortSignal } = {},
+) {
   return fetchShiftJson<{
     trip: ShiftTimetableTrip;
     service: ShiftDispatchTimetable["service"];
   }>(
     `/shifts/${encodeURIComponent(id)}/dispatch/timetable/trips/${encodeURIComponent(tripId)}`,
+    options,
   );
 }
 

@@ -87,12 +87,16 @@ const GROUPS: Array<{ key: GroupKey; label: string; description: string }> = [
   { key: "upcoming", label: "Upcoming", description: "Scheduled departures in the rolling horizon." },
   { key: "attention", label: "Attention", description: "Paused blocks and service exceptions." },
   { key: "completed", label: "Completed", description: "Verified completed trips." },
-  { key: "missedCancelled", label: "Missed / cancelled", description: "Trips that did not operate as planned." },
+  { key: "missedCancelled", label: "Service exceptions", description: "Each trip retains its exact missed, cancelled, or incomplete status." },
 ];
 
 const ACTIVE_STATUSES = new Set(["active", "overdue"]);
 const FINISHED_STATUSES = new Set(["completed"]);
 const MISSED_STATUSES = new Set(["missed", "cancelled", "incomplete"]);
+
+function isAbortError(error: unknown) {
+  return Boolean(error && typeof error === "object" && "name" in error && error.name === "AbortError");
+}
 
 function fallbackGroups(trips: ShiftTimetableTrip[]): ShiftDispatchTimetable["groups"] {
   return {
@@ -204,6 +208,12 @@ function TripInspector({
 }) {
   const operatorId = Number(trip.operatorRobloxUserId || 0);
   const mutable = ["scheduled", "reserved", "extra", "overdue"].includes(trip.status);
+  const confirmedStopCode = trip.confirmedStopCode?.trim() || trip.currentStop?.trim() || null;
+  const liveStopCode = trip.liveStopCode?.trim() || null;
+  const liveStopDiffers = Boolean(
+    liveStopCode &&
+    liveStopCode.toLocaleLowerCase() !== (confirmedStopCode || "").toLocaleLowerCase(),
+  );
   return (
     <aside className="timetable-trip-inspector" aria-label="Trip inspector">
       <header>
@@ -221,7 +231,8 @@ function TripInspector({
           {operatorId > 0 ? <button type="button" onClick={() => onOpenPlayer(operatorId)}><Avatar src={avatarUrl(operatorId)} alt="" /><span><strong>{trip.operatorDisplayName || player?.displayName || trip.operatorUsername || player?.username || `User ${operatorId}`}</strong><small>{trip.vehicle || trip.bus || "Waiting for vehicle"}</small></span><ChevronRight size={15} /></button> : <div><span className="timetable-trip-row__operator-empty"><UserRoundPlus /></span><span><strong>Needs operator</strong><small>Assign before departure</small></span></div>}
         </section>
         <section className="timetable-trip-inspector__facts">
-          <div><small>Current stop</small><strong>{trip.currentStop || "N/A"}</strong></div>
+          {liveStopDiffers ? <div><small>Live reported stop</small><strong title={liveStopCode || undefined}>{liveStopCode}</strong></div> : null}
+          <div><small>Last verified timetable stop</small><strong title={confirmedStopCode || undefined}>{confirmedStopCode || "N/A"}</strong></div>
           <div><small>Next timepoint</small><strong>{trip.nextTimepoint || "N/A"}</strong></div>
           <div><small>Scheduled</small><strong>{formatLocalTime(trip.nextTimepointScheduledAt)}</strong></div>
           <div><small>Estimated</small><strong>{formatLocalTime(trip.etaAt)}</strong></div>
@@ -365,6 +376,7 @@ export default function TimetableWorkspace({
   const [planEditorOpen, setPlanEditorOpen] = useState(false);
   const [clock, setClock] = useState(Date.now());
   const pollRunningRef = useRef(false);
+  const detailRequestSequenceRef = useRef(0);
 
   const load = useCallback(async (initial = false) => {
     if (pollRunningRef.current) return;
@@ -406,9 +418,15 @@ export default function TimetableWorkspace({
   const selectedGroupInfo = GROUPS.find((group) => group.key === selectedGroup)!;
   const groupTrips = useMemo(() => (groups[selectedGroup] || []).map((id) => tripsById.get(String(id))).filter((trip): trip is ShiftTimetableTrip => Boolean(trip)).filter((trip) => routeFilter === "all" || trip.routeFamily === routeFilter).sort((left, right) => Date.parse(left.scheduledDepartureAt) - Date.parse(right.scheduledDepartureAt)), [groups, routeFilter, selectedGroup, tripsById]);
   const summarySelectedTrip = selectedTripId ? tripsById.get(selectedTripId) || null : null;
-  const selectedTrip = selectedTripDetail && String(selectedTripDetail.id) === selectedTripId
-    ? selectedTripDetail
-    : summarySelectedTrip;
+  const selectedTrip = summarySelectedTrip
+    ? selectedTripDetail && String(selectedTripDetail.id) === selectedTripId
+      ? {
+          ...selectedTripDetail,
+          ...summarySelectedTrip,
+          stops: selectedTripDetail.stops ?? summarySelectedTrip.stops,
+        }
+      : summarySelectedTrip
+    : null;
   const blockById = useMemo(() => {
     const next = new Map<string, ShiftTimetableBlock>();
     (timetable?.blocks || []).forEach((block) => {
@@ -422,20 +440,56 @@ export default function TimetableWorkspace({
   const canStart = Boolean(timetable && ["published", "not_started"].includes(serviceState) && !stale && timetable.freshness !== "stale");
 
   useEffect(() => {
-    if (!selectedTripId) {
+    setSelectedTripId(null);
+    setSelectedTripDetail(null);
+  }, [serverKey, shiftId]);
+
+  useEffect(() => {
+    if (selectedTripId && timetable && !tripsById.has(selectedTripId)) {
+      setSelectedTripId(null);
       setSelectedTripDetail(null);
-      return;
     }
-    let cancelled = false;
-    void getShiftDispatchTimetableTrip(shiftId, selectedTripId)
-      .then((response) => {
-        if (!cancelled) setSelectedTripDetail(response.trip);
-      })
-      .catch((nextError) => {
-        if (!cancelled) setError(nextError instanceof Error ? nextError.message : "Trip stop times could not be loaded.");
-      });
-    return () => { cancelled = true; };
-  }, [selectedTripId, shiftId]);
+  }, [selectedTripId, timetable, tripsById]);
+
+  useEffect(() => {
+    setSelectedTripDetail(null);
+    if (!selectedTripId) return;
+
+    let disposed = false;
+    let controller: AbortController | null = null;
+
+    const refreshDetail = async () => {
+      controller?.abort();
+      controller = new AbortController();
+      const requestSequence = ++detailRequestSequenceRef.current;
+
+      try {
+        const response = await getShiftDispatchTimetableTrip(shiftId, selectedTripId, {
+          signal: controller.signal,
+        });
+        if (
+          !disposed &&
+          requestSequence === detailRequestSequenceRef.current &&
+          String(response.trip.id) === selectedTripId
+        ) {
+          setSelectedTripDetail(response.trip);
+        }
+      } catch (nextError) {
+        if (!disposed && requestSequence === detailRequestSequenceRef.current && !isAbortError(nextError)) {
+          setError(nextError instanceof Error ? nextError.message : "Trip stop times could not be refreshed.");
+        }
+      }
+    };
+
+    void refreshDetail();
+    const interval = window.setInterval(() => void refreshDetail(), 5_000);
+    return () => {
+      disposed = true;
+      controller?.abort();
+      detailRequestSequenceRef.current += 1;
+      window.clearInterval(interval);
+    };
+  }, [selectedTripId, serverKey, shiftId]);
 
   const applyTimetable = (next: ShiftDispatchTimetable) => {
     next.trips = supportedTrips(next.trips || []);
