@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import maplibregl, {
   type ExpressionSpecification,
   type GeoJSONSource,
@@ -45,6 +46,9 @@ import {
   type RouteGuidanceResolvedPoint,
 } from "./routeGuidance";
 import { useGame } from "../GameContext";
+import { PlayerMarkerOverlay } from "../components/PlayerMarkerOverlay";
+import type { DispatchMapPreferences } from "./mapDisplayPreferences";
+import type { DispatchTrailRun } from "../api/dispatchTrails";
 
 export type LiveMapPlayer = {
   userId: number;
@@ -92,6 +96,8 @@ export type LiveMapMaplibreProps = {
   dotRadius?: number;
   zoomToCursor?: boolean;
   showStops?: boolean;
+  markerPreferences: DispatchMapPreferences;
+  allPlayerTrails?: DispatchTrailRun[];
   mapRef?: React.MutableRefObject<MapLibreMap | null>;
   defaultViewRef?: React.MutableRefObject<{ center: [number, number]; zoom: number } | null>;
   boundsRef?: React.MutableRefObject<maplibregl.LngLatBoundsLike | null>;
@@ -128,6 +134,30 @@ type RouteRunFeatureCollection = GeoJSON.FeatureCollection<
   GeoJSON.LineString,
   RouteRunFeatureProperties
 >;
+
+type AllPlayerTrailFeatureProperties = RouteRunFeatureProperties & {
+  userId: number;
+};
+
+type AllPlayerTrailFeatureCollection = GeoJSON.FeatureCollection<
+  GeoJSON.LineString,
+  AllPlayerTrailFeatureProperties
+>;
+
+type OverlayMarkerEntry = {
+  userId: number;
+  element: HTMLDivElement;
+  marker: maplibregl.Marker;
+  root: Root;
+  priority: number;
+};
+
+function disposeOverlayMarker(entry: OverlayMarkerEntry) {
+  entry.marker.remove();
+  // MapLibre markers are rebuilt from a React effect. Deferring the nested
+  // root cleanup avoids unmounting it synchronously during the parent commit.
+  queueMicrotask(() => entry.root.unmount());
+}
 
 type RouteGuidanceFeatureProperties = {
   routeCode: string;
@@ -189,6 +219,8 @@ const isMobileDevice = (): boolean => {
 };
 const ROUTE_RUN_SOURCE_ID = "route-run-src";
 const ROUTE_RUN_LAYER_ID = "route-run-layer";
+const ALL_PLAYER_TRAILS_SOURCE_ID = "all-player-trails-src";
+const ALL_PLAYER_TRAILS_LAYER_ID = "all-player-trails-layer";
 const ROUTE_GUIDANCE_SOURCE_ID = "route-guidance-src";
 const ROUTE_GUIDANCE_LAYER_ID = "route-guidance-line";
 const ROUTE_GUIDANCE_TRAVELED_LAYER_ID = "route-guidance-line-traveled";
@@ -220,6 +252,11 @@ const isLikelyNormalizedCoord = (value: number) =>
   Number.isFinite(value) && value >= NORMALIZED_MIN && value <= NORMALIZED_MAX;
 
 const createEmptyRouteRunFeatureCollection = (): RouteRunFeatureCollection => ({
+  type: "FeatureCollection",
+  features: [],
+});
+
+const createEmptyAllPlayerTrailFeatureCollection = (): AllPlayerTrailFeatureCollection => ({
   type: "FeatureCollection",
   features: [],
 });
@@ -663,6 +700,8 @@ const LiveMapMaplibre: React.FC<LiveMapMaplibreProps> = ({
   dotRadius = 6,
   zoomToCursor = true,
   showStops = true,
+  markerPreferences,
+  allPlayerTrails = [],
   mapRef: externalMapRef,
   defaultViewRef,
   boundsRef,
@@ -710,7 +749,8 @@ const LiveMapMaplibre: React.FC<LiveMapMaplibreProps> = ({
   const [stopHoverState, setStopHoverState] = useState<StopHoverState | null>(null);
   const [stopsBaseVersion, setStopsBaseVersion] = useState(0);
   const playerByIdRef = useRef<Map<number, LiveMapPlayer>>(new Map());
-  const unreadMarkersRef = useRef<maplibregl.Marker[]>([]);
+  const overlayMarkersRef = useRef<Map<number, OverlayMarkerEntry>>(new Map());
+  const overlayDeclutterRafRef = useRef<number | null>(null);
   const featureCollectionRef = useRef<
     GeoJSON.FeatureCollection<GeoJSON.Point, PlayerFeatureProperties>
   >({
@@ -719,6 +759,9 @@ const LiveMapMaplibre: React.FC<LiveMapMaplibreProps> = ({
   } as GeoJSON.FeatureCollection<GeoJSON.Point, PlayerFeatureProperties>);
   const routeRunFeatureCollectionRef = useRef<RouteRunFeatureCollection>(
     createEmptyRouteRunFeatureCollection()
+  );
+  const allPlayerTrailFeatureCollectionRef = useRef<AllPlayerTrailFeatureCollection>(
+    createEmptyAllPlayerTrailFeatureCollection()
   );
   const routeGuidanceFeatureCollectionRef = useRef<RouteGuidanceFeatureCollection>(
     createEmptyRouteGuidanceFeatureCollection()
@@ -1464,33 +1507,100 @@ const LiveMapMaplibre: React.FC<LiveMapMaplibreProps> = ({
   }, [featureCollection, mapReady, mapRef]);
 
   useEffect(() => {
-    unreadMarkersRef.current.forEach((marker) => marker.remove());
-    unreadMarkersRef.current = [];
+    overlayMarkersRef.current.forEach((entry) => {
+      disposeOverlayMarker(entry);
+    });
+    overlayMarkersRef.current.clear();
     const map = mapRef.current;
     if (!map || !mapReady) return;
 
+    const updateDecluttering = () => {
+      if (overlayDeclutterRafRef.current !== null) {
+        cancelAnimationFrame(overlayDeclutterRafRef.current);
+      }
+      overlayDeclutterRafRef.current = requestAnimationFrame(() => {
+        overlayDeclutterRafRef.current = null;
+        const entries = Array.from(overlayMarkersRef.current.values());
+        entries.forEach((entry) => entry.element.classList.remove("map-player-overlay-anchor--decluttered"));
+        if (!markerPreferences.avoidOverlap) return;
+
+        const accepted: DOMRect[] = [];
+        entries
+          .sort((a, b) => b.priority - a.priority || a.userId - b.userId)
+          .forEach((entry) => {
+            const stack = entry.element.querySelector<HTMLElement>(".map-player-overlay__stack");
+            if (!stack) return;
+            const rect = stack.getBoundingClientRect();
+            if (rect.width <= 0 || rect.height <= 0) return;
+            const overlaps = accepted.some(
+              (other) =>
+                rect.left < other.right + 6 &&
+                rect.right > other.left - 6 &&
+                rect.top < other.bottom + 6 &&
+                rect.bottom > other.top - 6,
+            );
+            if (overlaps && entry.priority === 0) {
+              entry.element.classList.add("map-player-overlay-anchor--decluttered");
+              return;
+            }
+            accepted.push(rect);
+          });
+      });
+    };
+
     featureCollection.features.forEach((feature) => {
-      const count = Number(feature.properties.unreadCount || 0);
-      if (count <= 0) return;
-      const element = document.createElement("span");
-      element.className = `map-player-unread-badge${feature.properties.hasUnreadAlert ? " map-player-unread-badge--alert" : ""}`;
-      element.textContent = count > 99 ? "99+" : String(count);
+      const player = playerById.get(Number(feature.properties.userId));
+      if (!player) return;
+      const element = document.createElement("div");
       element.setAttribute("aria-hidden", "true");
-      const marker = new maplibregl.Marker({
-        element,
-        anchor: "center",
-        offset: [dotRadius + 5, -(dotRadius + 5)],
-      })
+      const root = createRoot(element);
+      root.render(
+        <PlayerMarkerOverlay
+          player={player}
+          preferences={markerPreferences}
+          dotRadius={dotRadius}
+        />,
+      );
+      const marker = new maplibregl.Marker({ element, anchor: "center" })
         .setLngLat(feature.geometry.coordinates as [number, number])
         .addTo(map);
-      unreadMarkersRef.current.push(marker);
+      const unreadCount = Math.max(0, Number(player.conversationUnreadCount || 0));
+      const priority =
+        player.userId === selectedUserId
+          ? 3
+          : player.conversationHasUnreadAlert
+            ? 2
+            : unreadCount > 0
+              ? 1
+              : 0;
+      overlayMarkersRef.current.set(player.userId, {
+        userId: player.userId,
+        element,
+        marker,
+        root,
+        priority,
+      });
     });
 
+    map.on("move", updateDecluttering);
+    map.on("zoom", updateDecluttering);
+    map.on("resize", updateDecluttering);
+    updateDecluttering();
+
     return () => {
-      unreadMarkersRef.current.forEach((marker) => marker.remove());
-      unreadMarkersRef.current = [];
+      map.off("move", updateDecluttering);
+      map.off("zoom", updateDecluttering);
+      map.off("resize", updateDecluttering);
+      if (overlayDeclutterRafRef.current !== null) {
+        cancelAnimationFrame(overlayDeclutterRafRef.current);
+        overlayDeclutterRafRef.current = null;
+      }
+      overlayMarkersRef.current.forEach((entry) => {
+        disposeOverlayMarker(entry);
+      });
+      overlayMarkersRef.current.clear();
     };
-  }, [dotRadius, featureCollection, mapReady, mapRef]);
+  }, [dotRadius, featureCollection, mapReady, mapRef, markerPreferences, playerById, selectedUserId]);
 
   useEffect(() => {
     const base = baseStopsFeatureCollectionRef.current;
@@ -1524,6 +1634,128 @@ const LiveMapMaplibre: React.FC<LiveMapMaplibreProps> = ({
       sourceCandidate.setData(styled);
     }
   }, [highlightedRouteCode, mapReady, mapRef, routeStopColorByKey, selectedStopKey, stopsBaseVersion]);
+
+  const allPlayerTrailFeatureCollection = useMemo<AllPlayerTrailFeatureCollection>(() => {
+    if (!extent || allPlayerTrails.length === 0) {
+      return createEmptyAllPlayerTrailFeatureCollection();
+    }
+    const features: GeoJSON.Feature<GeoJSON.LineString, AllPlayerTrailFeatureProperties>[] = [];
+
+    for (const run of allPlayerTrails) {
+      const vertices: RouteRunVertex[] = [];
+      let lastCoordinates: [number, number] | null = null;
+      const cappedPoints =
+        run.points.length > MAX_ROUTE_RUN_POINTS
+          ? run.points.slice(run.points.length - MAX_ROUTE_RUN_POINTS)
+          : run.points;
+      for (const point of cappedPoints) {
+        let lngLat: [number, number] | null = null;
+        let mapXY: [number, number] | null = null;
+        if (
+          Number.isFinite(point.mapX) &&
+          Number.isFinite(point.mapY) &&
+          isLikelyNormalizedCoord(point.mapX) &&
+          isLikelyNormalizedCoord(point.mapY)
+        ) {
+          mapXY = [point.mapX, point.mapY];
+          lngLat = worldPointToLngLat({ x: point.mapX, z: point.mapY });
+        } else if (
+          typeof point.x === "number" &&
+          typeof point.z === "number" &&
+          Number.isFinite(point.x) &&
+          Number.isFinite(point.z)
+        ) {
+          mapXY = worldPointToMapXY({ x: point.x, z: point.z });
+          lngLat = worldPointToLngLat({ x: point.x, z: point.z });
+        }
+        if (!lngLat) continue;
+        if (
+          lastCoordinates &&
+          Math.abs(lastCoordinates[0] - lngLat[0]) <= ZERO_SEGMENT_THRESHOLD &&
+          Math.abs(lastCoordinates[1] - lngLat[1]) <= ZERO_SEGMENT_THRESHOLD
+        ) {
+          continue;
+        }
+        vertices.push({
+          coords: lngLat,
+          speedMph:
+            typeof point.speedMph === "number" && Number.isFinite(point.speedMph)
+              ? point.speedMph
+              : 0,
+          ts: Number.isFinite(point.ts) ? point.ts : 0,
+          mapXY,
+        });
+        lastCoordinates = lngLat;
+      }
+
+      const player = players.find((candidate) => candidate.userId === run.userId);
+      const liveMapX = player?.position?.mapX;
+      const liveMapY = player?.position?.mapY;
+      if (
+        typeof liveMapX === "number" &&
+        typeof liveMapY === "number" &&
+        Number.isFinite(liveMapX) &&
+        Number.isFinite(liveMapY) &&
+        isLikelyNormalizedCoord(liveMapX) &&
+        isLikelyNormalizedCoord(liveMapY)
+      ) {
+        const liveCoords = worldPointToLngLat({ x: liveMapX, z: liveMapY });
+        const previous = vertices[vertices.length - 1];
+        if (
+          liveCoords &&
+          (!previous ||
+            Math.abs(previous.coords[0] - liveCoords[0]) > ZERO_SEGMENT_THRESHOLD ||
+            Math.abs(previous.coords[1] - liveCoords[1]) > ZERO_SEGMENT_THRESHOLD)
+        ) {
+          const liveSpeed =
+            typeof player?.speedMph === "number"
+              ? player.speedMph
+              : typeof player?.speed === "number"
+                ? player.speed
+                : 0;
+          vertices.push({
+            coords: liveCoords,
+            speedMph: Number.isFinite(liveSpeed) ? liveSpeed : 0,
+            ts: Date.now(),
+            mapXY: [liveMapX, liveMapY],
+          });
+        }
+      }
+
+      if (vertices.length < 2) continue;
+      const sampled = downsampleRouteRunVertices(vertices, MAX_ROUTE_RUN_SEGMENTS + 1);
+      for (let index = 1; index < sampled.length; index += 1) {
+        const start = sampled[index - 1];
+        const end = sampled[index];
+        if (
+          Math.abs(start.coords[0] - end.coords[0]) <= ZERO_SEGMENT_THRESHOLD &&
+          Math.abs(start.coords[1] - end.coords[1]) <= ZERO_SEGMENT_THRESHOLD
+        ) {
+          continue;
+        }
+        features.push({
+          type: "Feature",
+          geometry: { type: "LineString", coordinates: [start.coords, end.coords] },
+          properties: {
+            userId: run.userId,
+            runId: String(run.runId),
+            routeCode: run.routeCode || null,
+            speedMph: (start.speedMph + end.speedMph) / 2,
+            ts: end.ts || start.ts || 0,
+          },
+        });
+      }
+    }
+    return { type: "FeatureCollection", features };
+  }, [allPlayerTrails, extent, players, worldPointToLngLat, worldPointToMapXY]);
+
+  useEffect(() => {
+    allPlayerTrailFeatureCollectionRef.current = allPlayerTrailFeatureCollection;
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    const source = map.getSource(ALL_PLAYER_TRAILS_SOURCE_ID) as GeoJSONSource | undefined;
+    source?.setData(allPlayerTrailFeatureCollection);
+  }, [allPlayerTrailFeatureCollection, mapReady, mapRef]);
 
   const routeRunBuild = useMemo<{
     featureCollection: RouteRunFeatureCollection;
@@ -3658,6 +3890,41 @@ const LiveMapMaplibre: React.FC<LiveMapMaplibreProps> = ({
             minzoom: 5,
             paint: { "raster-resampling": "linear", "raster-fade-duration": 0 },
           });
+        });
+      }
+
+      if (!map.getSource(ALL_PLAYER_TRAILS_SOURCE_ID)) {
+        map.addSource(ALL_PLAYER_TRAILS_SOURCE_ID, {
+          type: "geojson",
+          lineMetrics: true,
+          data: allPlayerTrailFeatureCollectionRef.current,
+        });
+      }
+      if (!map.getLayer(ALL_PLAYER_TRAILS_LAYER_ID)) {
+        map.addLayer({
+          id: ALL_PLAYER_TRAILS_LAYER_ID,
+          type: "line",
+          source: ALL_PLAYER_TRAILS_SOURCE_ID,
+          layout: {
+            "line-join": "round",
+            "line-cap": "round",
+          },
+          paint: {
+            "line-width": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              10,
+              1.5,
+              14,
+              3,
+              17,
+              5,
+            ],
+            "line-blur": 0.45,
+            "line-opacity": 0.72,
+            "line-color": ROUTE_RUN_SPEED_COLOR_EXPRESSION,
+          },
         });
       }
 

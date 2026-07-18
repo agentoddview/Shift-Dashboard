@@ -1348,6 +1348,7 @@ export function DispatchWorkspace({
         />
       ) : (
       <LiveMap
+        shiftId={shiftId}
         servers={stale ? [] : servers}
         highlightedPlayerId={selectedPlayerId}
         selectedStopName={selectedStopName}

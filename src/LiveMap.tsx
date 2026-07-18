@@ -5,9 +5,12 @@ import LiveMapMaplibre, {
   type LiveMapPlayer,
 } from "./map/LiveMapMaplibre";
 import type { Map as MapLibreMap } from "maplibre-gl";
-import { Maximize2, Minus, Plus, RotateCcw, Settings } from "lucide-react";
+import { Maximize2, Minus, Plus, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { parseOrderedStops } from "./map/routeStopOrdering";
 import type { RouteRunDetail } from "./api/routeRuns";
+import { useDispatchMapPreferences } from "./map/mapDisplayPreferences";
+import { useDispatchTrails } from "./hooks/useDispatchTrails";
+import MapDisplayPopover from "./components/MapDisplayPopover";
 
 export type LiveMapPlayerRecord = {
   userId: number;
@@ -62,6 +65,7 @@ export type StopOverlayContext =
     };
 
 export type LiveMapProps = {
+  shiftId?: string | null;
   servers: Server[];
   highlightedPlayerId: number | null;
   selectedStopName?: string | null;
@@ -83,24 +87,6 @@ export type LiveMapProps = {
   controlsTopOffset?: number;
 };
 
-const DOT_SIZE_KEY = "net-dashboard.dotSize";
-const ZOOM_TO_CURSOR_KEY = "net-dashboard.zoomToCursor";
-const SHOW_STOPS_KEY = "net-dashboard.showStops";
-const MAP_PREFERENCES_CHANGED_EVENT =
-  "net-dashboard-map-preferences-changed";
-
-type MapPreferencesChangedDetail = {
-  dotSize: DotSize;
-  showStops: boolean;
-  zoomToCursor: boolean;
-};
-
-declare global {
-  interface WindowEventMap {
-    "net-dashboard-map-preferences-changed": CustomEvent<MapPreferencesChangedDetail>;
-  }
-}
-
 const DOT_SIZE_MAP: Record<DotSize, number> = {
   small: 5,
   medium: 6,
@@ -108,6 +94,7 @@ const DOT_SIZE_MAP: Record<DotSize, number> = {
 };
 
 const LiveMap: React.FC<LiveMapProps> = ({
+  shiftId = null,
   servers,
   highlightedPlayerId,
   selectedStopName = null,
@@ -128,75 +115,18 @@ const LiveMap: React.FC<LiveMapProps> = ({
   resizeKey,
   controlsTopOffset = 0,
 }) => {
-  const [dotSize, setDotSize] = useState<DotSize>("medium");
   const [showSettings, setShowSettings] = useState(false);
-  const [zoomToCursor, setZoomToCursor] = useState(true);
-  const [showStops, setShowStops] = useState(true);
+  const { preferences, updatePreferences, resetPreferences } = useDispatchMapPreferences();
   const mapRef = useRef<MapLibreMap | null>(null);
   const defaultViewRef = useRef<{ center: [number, number]; zoom: number } | null>(null);
   const boundsRef = useRef<maplibregl.LngLatBoundsLike | null>(null);
 
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(DOT_SIZE_KEY);
-      if (saved === "small" || saved === "medium" || saved === "large") {
-        setDotSize(saved);
-      }
-      const savedZoomToCursor = localStorage.getItem(ZOOM_TO_CURSOR_KEY);
-      if (savedZoomToCursor === "true") setZoomToCursor(true);
-      if (savedZoomToCursor === "false") setZoomToCursor(false);
-      const savedShowStops = localStorage.getItem(SHOW_STOPS_KEY);
-      if (savedShowStops === "true") setShowStops(true);
-      if (savedShowStops === "false") setShowStops(false);
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
-
-  useEffect(() => {
-    const handleMapPreferencesChanged = (
-      event: WindowEventMap[typeof MAP_PREFERENCES_CHANGED_EVENT],
-    ) => {
-      const { dotSize: nextDotSize, showStops: nextShowStops, zoomToCursor: nextZoomToCursor } =
-        event.detail;
-      if (
-        nextDotSize === "small" ||
-        nextDotSize === "medium" ||
-        nextDotSize === "large"
-      ) {
-        setDotSize(nextDotSize);
-      }
-      if (typeof nextShowStops === "boolean") {
-        setShowStops(nextShowStops);
-      }
-      if (typeof nextZoomToCursor === "boolean") {
-        setZoomToCursor(nextZoomToCursor);
-      }
-    };
-
-    window.addEventListener(
-      MAP_PREFERENCES_CHANGED_EVENT,
-      handleMapPreferencesChanged,
-    );
-    return () => {
-      window.removeEventListener(
-        MAP_PREFERENCES_CHANGED_EVENT,
-        handleMapPreferencesChanged,
-      );
-    };
-  }, []);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(DOT_SIZE_KEY, dotSize);
-      localStorage.setItem(ZOOM_TO_CURSOR_KEY, String(zoomToCursor));
-      localStorage.setItem(SHOW_STOPS_KEY, String(showStops));
-    } catch {
-      // ignore storage errors
-    }
-  }, [dotSize, showStops, zoomToCursor]);
-
   const currentServer = servers[0];
+  const trailsQuery = useDispatchTrails(
+    shiftId,
+    currentServer?.serverId ?? null,
+    preferences.allPlayerTrails,
+  );
   const playersWithPos =
     currentServer?.players?.filter(
       (p) => p.position?.mapX !== null && p.position?.mapY !== null
@@ -257,7 +187,7 @@ const LiveMap: React.FC<LiveMapProps> = ({
     });
   }, [currentServer]);
 
-  const dotRadius = DOT_SIZE_MAP[dotSize];
+  const dotRadius = DOT_SIZE_MAP[preferences.dotSize];
   const hasServers = servers.length > 0;
   const handleSelectUserId = useCallback(
     (userId: number | null) => {
@@ -326,8 +256,10 @@ const LiveMap: React.FC<LiveMapProps> = ({
           centerOnStopRequest={centerOnStopRequest}
           resetViewRequest={resetViewRequest}
           dotRadius={dotRadius}
-          zoomToCursor={zoomToCursor}
-          showStops={showStops}
+          zoomToCursor={preferences.zoomToCursor}
+          showStops={preferences.showStops}
+          markerPreferences={preferences}
+          allPlayerTrails={trailsQuery.runs}
           mapRef={mapRef}
           defaultViewRef={defaultViewRef}
           boundsRef={boundsRef}
@@ -355,42 +287,29 @@ const LiveMap: React.FC<LiveMapProps> = ({
             >
               <Maximize2 size={16} />
             </button>
-            <button onClick={() => setShowSettings((v) => !v)} title="Map settings">
-              <Settings size={16} />
-            </button>
-          </div>
-          {showSettings && (
-            <div className="map-settings">
-              <div className="map-settings-row">
-                <span>Zoom to cursor</span>
-                <label className="toggle">
-                  <input
-                    type="checkbox"
-                    checked={zoomToCursor}
-                    onChange={(e) => setZoomToCursor(e.target.checked)}
-                  />
-                </label>
-              </div>
-              <div className="map-settings-row">
-                <span>Dot size</span>
-                <select value={dotSize} onChange={(e) => setDotSize(e.target.value as DotSize)}>
-                  <option value="small">Small</option>
-                  <option value="medium">Medium</option>
-                  <option value="large">Large</option>
-                </select>
-              </div>
-              <div className="map-settings-row">
-                <span>Stops</span>
-                <label className="toggle">
-                  <input
-                    type="checkbox"
-                    checked={showStops}
-                    onChange={(e) => setShowStops(e.target.checked)}
-                  />
-                </label>
-              </div>
+            <div className="map-display-control">
+              <button
+                onClick={() => setShowSettings((value) => !value)}
+                title="Customize map display"
+                aria-label="Customize map display"
+                aria-expanded={showSettings}
+              >
+                <SlidersHorizontal size={16} />
+              </button>
+              {showSettings ? (
+                <MapDisplayPopover
+                  preferences={preferences}
+                  dotRadius={dotRadius}
+                  trailCount={trailsQuery.runs.length}
+                  trailsLoading={trailsQuery.loading}
+                  trailsError={trailsQuery.error}
+                  onUpdate={updatePreferences}
+                  onReset={resetPreferences}
+                  onClose={() => setShowSettings(false)}
+                />
+              ) : null}
             </div>
-          )}
+          </div>
         </div>
       </div>
     </div>

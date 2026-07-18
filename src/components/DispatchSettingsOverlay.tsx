@@ -11,6 +11,10 @@ import {
 } from "lucide-react";
 import type { AccountUser } from "../auth";
 import type { ShiftDispatchEvent } from "../shifts";
+import {
+  useDispatchMapPreferences,
+  type DispatchMapDotSize,
+} from "../map/mapDisplayPreferences";
 import "./SettingsOverlay.css";
 
 export type DispatchNotificationCategory = ShiftDispatchEvent["category"];
@@ -18,21 +22,6 @@ export type DispatchNotificationPreferences = Record<
   DispatchNotificationCategory,
   boolean
 >;
-
-export type DispatchMapDotSize = "small" | "medium" | "large";
-
-export type DispatchMapPreferences = {
-  dotSize: DispatchMapDotSize;
-  showStops: boolean;
-  zoomToCursor: boolean;
-};
-
-export const DISPATCH_MAP_PREFERENCES_EVENT =
-  "net-dashboard-map-preferences-changed";
-
-const DOT_SIZE_KEY = "net-dashboard.dotSize";
-const SHOW_STOPS_KEY = "net-dashboard.showStops";
-const ZOOM_TO_CURSOR_KEY = "net-dashboard.zoomToCursor";
 
 export type DispatchSettingsOverlayProps = {
   user: AccountUser;
@@ -52,57 +41,6 @@ export type DispatchSettingsOverlayProps = {
   onAccountSettings: () => void;
   onLogout: () => Promise<void> | void;
 };
-
-function readStoredMapPreferences(): DispatchMapPreferences {
-  const defaults: DispatchMapPreferences = {
-    dotSize: "medium",
-    showStops: true,
-    zoomToCursor: true,
-  };
-  try {
-    const dotSize = localStorage.getItem(DOT_SIZE_KEY);
-    const showStops = localStorage.getItem(SHOW_STOPS_KEY);
-    const zoomToCursor = localStorage.getItem(ZOOM_TO_CURSOR_KEY);
-    return {
-      dotSize:
-        dotSize === "small" || dotSize === "medium" || dotSize === "large"
-          ? dotSize
-          : defaults.dotSize,
-      showStops:
-        showStops === "true"
-          ? true
-          : showStops === "false"
-            ? false
-            : defaults.showStops,
-      zoomToCursor:
-        zoomToCursor === "true"
-          ? true
-          : zoomToCursor === "false"
-            ? false
-            : defaults.zoomToCursor,
-    };
-  } catch {
-    return defaults;
-  }
-}
-
-function storeMapPreferences(preferences: DispatchMapPreferences) {
-  try {
-    localStorage.setItem(DOT_SIZE_KEY, preferences.dotSize);
-    localStorage.setItem(SHOW_STOPS_KEY, String(preferences.showStops));
-    localStorage.setItem(
-      ZOOM_TO_CURSOR_KEY,
-      String(preferences.zoomToCursor),
-    );
-  } catch {
-    // Keep the in-memory setting if storage is unavailable.
-  }
-  window.dispatchEvent(
-    new CustomEvent<DispatchMapPreferences>(DISPATCH_MAP_PREFERENCES_EVENT, {
-      detail: preferences,
-    }),
-  );
-}
 
 type SettingsSectionId =
   | "general"
@@ -272,9 +210,8 @@ export default function DispatchSettingsOverlay({
   const [activeSection, setActiveSection] =
     useState<SettingsSectionId>("general");
   const titleId = useId();
-  const [mapPreferences, setMapPreferences] = useState(
-    readStoredMapPreferences,
-  );
+  const { preferences: mapPreferences, updatePreferences: updateMapPreferences } =
+    useDispatchMapPreferences();
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -315,16 +252,6 @@ export default function DispatchSettingsOverlay({
   const openAccountSettings = () => {
     onClose();
     onAccountSettings();
-  };
-
-  const updateMapPreferences = (
-    update: Partial<DispatchMapPreferences>,
-  ) => {
-    setMapPreferences((current) => {
-      const next = { ...current, ...update };
-      storeMapPreferences(next);
-      return next;
-    });
   };
 
   return (
