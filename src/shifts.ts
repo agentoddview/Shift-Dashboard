@@ -452,6 +452,12 @@ export type ShiftPlayerTimetableSummary = {
   status?: ShiftTimetableTripStatus | string | null;
   routeCode?: string | null;
   scheduledDepartureAt?: string | null;
+  currentStopSequence?: number | null;
+  currentStopIsTimepoint?: boolean;
+  currentStopScheduledArrivalAt?: string | null;
+  currentStopScheduledDepartureAt?: string | null;
+  nextStop?: string | null;
+  nextStopScheduledAt?: string | null;
   nextTimepoint?: string | null;
   nextTimepointScheduledAt?: string | null;
   scheduledAt?: string | null;
@@ -470,6 +476,9 @@ export type ShiftPlayerTimetableSummary = {
   recoveryEndsAt?: string | null;
   holdUntil?: string | null;
   holdSeconds?: number | null;
+  holdAtStop?: string | null;
+  holdStopSequence?: number | null;
+  holdReason?: "scheduled_departure" | "timepoint" | "terminal_recovery" | string | null;
   followingTrip?: {
     tripId?: string | number | null;
     routeCode?: string | null;
@@ -522,13 +531,19 @@ export type ShiftTimetableTrip = {
   operatorDisplayName?: string | null;
   vehicle?: string | null;
   bus?: string | null;
+  currentStopSequence?: number | null;
   currentStop?: string | null;
+  currentStopIsTimepoint?: boolean;
+  currentStopScheduledArrivalAt?: string | null;
+  currentStopScheduledDepartureAt?: string | null;
   liveStopCode?: string | null;
   confirmedStopCode?: string | null;
   progressSource?: string | null;
   progressObservedAt?: string | null;
   departureSource?: string | null;
   departureObservedAt?: string | null;
+  nextStop?: string | null;
+  nextStopScheduledAt?: string | null;
   nextTimepoint?: string | null;
   nextTimepointScheduledAt?: string | null;
   etaAt?: string | null;

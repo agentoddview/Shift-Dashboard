@@ -287,6 +287,15 @@ export const LivePlayerMenu: React.FC<LivePlayerMenuProps> = ({
                 </div>
                 <div className="live-player-menu__schedule-next">
                   <div>
+                    <small>Next stop</small>
+                    <strong>{timetable.nextStop || nextStopValue}</strong>
+                  </div>
+                  <span>
+                    Scheduled {formatLocalTime(timetable.nextStopScheduledAt)}
+                  </span>
+                </div>
+                <div className="live-player-menu__schedule-next">
+                  <div>
                     <small>Next timepoint</small>
                     <strong>{timetable.nextTimepoint || "N/A"}</strong>
                   </div>
@@ -295,9 +304,9 @@ export const LivePlayerMenu: React.FC<LivePlayerMenuProps> = ({
                     {timetable.etaAt ? ` · ETA ${formatLocalTime(timetable.etaAt)}` : ""}
                   </span>
                 </div>
-                {typeof timetable.holdSeconds === "number" && timetable.holdSeconds > 0 ? (
+                {typeof timetable.holdSeconds === "number" && timetable.holdSeconds > 0 && timetable.holdAtStop && timetable.currentStop && timetable.holdAtStop.trim().toLocaleLowerCase() === timetable.currentStop.trim().toLocaleLowerCase() ? (
                   <p className="live-player-menu__schedule-cue live-player-menu__schedule-cue--hold">
-                    Advisory hold {formatDurationSeconds(timetable.holdSeconds)}
+                    HOLD at {timetable.holdAtStop} · {formatDurationSeconds(timetable.holdSeconds)}
                   </p>
                 ) : recoverySeconds !== null && recoverySeconds > 0 ? (
                   <p className="live-player-menu__schedule-cue">

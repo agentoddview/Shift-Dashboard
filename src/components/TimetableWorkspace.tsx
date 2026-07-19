@@ -176,7 +176,11 @@ function TripRow({
         <time dateTime={trip.scheduledDepartureAt}>{formatLocalTime(trip.scheduledDepartureAt)}</time>
         <span className="timetable-trip-row__route"><strong>{trip.routeCode}</strong><span>{trip.direction || "Service"}</span></span>
         <span className="timetable-trip-row__journey"><strong>{trip.origin || "Origin"} <ArrowRight size={12} /> {trip.destination || "Destination"}</strong><small>{trip.publicId || trip.id} · {trip.blockPublicId || trip.blockId || "No block"}</small></span>
-        <span className="timetable-trip-row__next"><small>{trip.currentStop ? `At ${trip.currentStop}` : "Next timepoint"}</small><strong>{trip.nextTimepoint || "Not reported"}</strong><span>{formatLocalTime(trip.nextTimepointScheduledAt)}{trip.etaAt ? ` · ETA ${formatLocalTime(trip.etaAt)}` : ""}</span></span>
+        <span className="timetable-trip-row__next">
+          <small>{trip.currentStop ? `At ${trip.currentStop}` : "Route progress not reported"}</small>
+          <strong>Next stop · {trip.nextStop || "Not reported"}</strong>
+          <span>Timepoint {trip.nextTimepoint || "N/A"} · {formatLocalTime(trip.nextTimepointScheduledAt)}{trip.etaAt ? ` · ETA ${formatLocalTime(trip.etaAt)}` : ""}</span>
+        </span>
         <span className="timetable-trip-row__status"><TimetableStatus trip={trip} />{trip.headwayState && trip.headwayState !== "no_data" ? <small className={`is-${trip.headwayState}`}>{headwayStateLabel(trip.headwayState)} · {formatDurationSeconds(trip.headwaySeconds)} / {formatDurationSeconds(trip.plannedHeadwaySeconds)} planned</small> : null}</span>
         <ChevronRight size={16} className="timetable-trip-row__chevron" />
       </button>
@@ -244,9 +248,11 @@ function TripInspector({
             <span className="timetable-trip-inspector__fact-source">{progressSource}</span>
           </div>
           {liveStopDiffers ? <div><small>Live reported stop</small><strong title={liveStopCode || undefined}>{liveStopCode}</strong><span className="timetable-trip-inspector__fact-source">Raw reporter value · awaiting route-progress reconciliation</span></div> : null}
+          <div><small>Next stop</small><strong>{trip.nextStop || "N/A"}</strong></div>
+          <div><small>Next stop scheduled</small><strong>{formatLocalTime(trip.nextStopScheduledAt)}</strong></div>
           <div><small>Next timepoint</small><strong>{trip.nextTimepoint || "N/A"}</strong></div>
-          <div><small>Scheduled</small><strong>{formatLocalTime(trip.nextTimepointScheduledAt)}</strong></div>
-          <div><small>Estimated</small><strong>{formatLocalTime(trip.etaAt)}</strong></div>
+          <div><small>Timepoint scheduled</small><strong>{formatLocalTime(trip.nextTimepointScheduledAt)}</strong></div>
+          <div><small>Timepoint ETA</small><strong>{formatLocalTime(trip.etaAt)}</strong></div>
           <div><small>Route-progress deviation</small><strong>{formatDeviation(trip.deviationSeconds)}</strong></div>
           <div><small>Headway actual / planned</small><strong>{formatDurationSeconds(trip.headwaySeconds)} / {formatDurationSeconds(trip.plannedHeadwaySeconds)}</strong></div>
         </section>
