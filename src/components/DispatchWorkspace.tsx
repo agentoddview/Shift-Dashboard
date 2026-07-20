@@ -994,7 +994,7 @@ export function DispatchWorkspace({
     if (!shiftId) throw new Error("The active shift is no longer available.");
     const presence = players.find((player) => Number(player.robloxUserId) === userId);
     const response = await assignShiftDispatchRoute(shiftId, userId, routeCode, {
-      scheduledTripId: presence?.timetable?.tripId,
+      scheduledTripId: presence?.timetable?.tripId != null ? String(presence.timetable.tripId) : null,
       blockId: presence?.timetable?.blockId,
       expectedDepartureAt: presence?.timetable?.scheduledDepartureAt,
     });

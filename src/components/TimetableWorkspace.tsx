@@ -543,7 +543,7 @@ export default function TimetableWorkspace({
       if (operation.type === "assign") {
         next = await assignShiftTimetableTrip(shiftId, operation.trip.id, { robloxUserId: values.operatorId!, version: operation.trip.version, note: values.note });
       } else if (operation.type === "reassign") {
-        next = await reassignShiftTimetableBlock(shiftId, operation.block.id, { robloxUserId: values.operatorId!, effectiveTripId: operation.trip.id, version: operation.block.version, note: values.note });
+        next = await reassignShiftTimetableBlock(shiftId, operation.block.id, { robloxUserId: values.operatorId!, effectiveTripId: String(operation.trip.id), version: operation.block.version, note: values.note });
       } else if (operation.type === "retime") {
         next = await retimeShiftTimetableTrip(shiftId, operation.trip.id, { version: operation.trip.version, scheduledDepartureAt: values.delayMinutes ? undefined : values.departureAt, delaySeconds: values.delayMinutes ? values.delayMinutes * 60 : undefined, cascade: true, confirmConflicts, note: values.note });
       } else if (operation.type === "cancel") {

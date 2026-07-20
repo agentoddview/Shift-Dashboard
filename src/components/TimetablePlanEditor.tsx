@@ -152,7 +152,7 @@ export default function TimetablePlanEditor({
         getShiftTimetable(shiftId),
         getShiftTimetablePatterns(),
       ]);
-      setPlan(definition.plan);
+      setPlan({ ...definition.plan, routes: definition.routes || [] });
       setLeadTimeSeconds(Math.max(0, Number(definition.plan.leadTimeSeconds) || 300));
       setRoutes((definition.routes || []).map(routeDraft));
       setPatterns(nextPatterns);
@@ -263,7 +263,7 @@ export default function TimetablePlanEditor({
           recoverySeconds: route.recoverySeconds,
         })),
       });
-      setPlan(definition.plan);
+      setPlan({ ...definition.plan, routes: definition.routes || [] });
       setRoutes((definition.routes || []).map(routeDraft));
       setNotice("Draft saved.");
       onChanged();
@@ -280,7 +280,7 @@ export default function TimetablePlanEditor({
     setError(null);
     try {
       const definition = await publishShiftTimetable(shiftId, plan.version);
-      setPlan(definition.plan);
+      setPlan({ ...definition.plan, routes: definition.routes || [] });
       setRoutes((definition.routes || []).map(routeDraft));
       setNotice("Timetable published. Active service will keep this immutable revision.");
       onChanged();

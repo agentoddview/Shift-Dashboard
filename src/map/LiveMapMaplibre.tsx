@@ -100,6 +100,7 @@ export type LiveMapMaplibreProps = {
   showStops?: boolean;
   markerPreferences: DispatchMapPreferences;
   allPlayerTrails?: DispatchTrailRun[];
+  guidanceAboveTrail?: boolean;
   mapRef?: React.MutableRefObject<MapLibreMap | null>;
   defaultViewRef?: React.MutableRefObject<{ center: [number, number]; zoom: number } | null>;
   boundsRef?: React.MutableRefObject<maplibregl.LngLatBoundsLike | null>;
@@ -704,6 +705,7 @@ const LiveMapMaplibre: React.FC<LiveMapMaplibreProps> = ({
   showStops = true,
   markerPreferences,
   allPlayerTrails = [],
+  guidanceAboveTrail = false,
   mapRef: externalMapRef,
   defaultViewRef,
   boundsRef,
@@ -2074,11 +2076,15 @@ const LiveMapMaplibre: React.FC<LiveMapMaplibreProps> = ({
         });
       }
 
-      const beforeLayerId = map.getLayer(ROUTE_RUN_LAYER_ID)
-        ? ROUTE_RUN_LAYER_ID
-        : map.getLayer("players-dots")
+      const beforeLayerId = guidanceAboveTrail
+        ? map.getLayer("players-dots")
           ? "players-dots"
-          : undefined;
+          : undefined
+        : map.getLayer(ROUTE_RUN_LAYER_ID)
+          ? ROUTE_RUN_LAYER_ID
+          : map.getLayer("players-dots")
+            ? "players-dots"
+            : undefined;
 
       if (!map.getLayer(ROUTE_GUIDANCE_TRAVELED_LAYER_ID)) {
         if (import.meta.env.DEV) {
@@ -2150,21 +2156,29 @@ const LiveMapMaplibre: React.FC<LiveMapMaplibreProps> = ({
       }
 
       if (map.getLayer(ROUTE_GUIDANCE_TRAVELED_LAYER_ID)) {
-        if (map.getLayer(ROUTE_RUN_LAYER_ID)) {
+        if (guidanceAboveTrail && map.getLayer("players-dots")) {
+          map.moveLayer(ROUTE_GUIDANCE_TRAVELED_LAYER_ID, "players-dots");
+        } else if (!guidanceAboveTrail && map.getLayer(ROUTE_RUN_LAYER_ID)) {
           map.moveLayer(ROUTE_GUIDANCE_TRAVELED_LAYER_ID, ROUTE_RUN_LAYER_ID);
         } else if (map.getLayer("players-dots")) {
           map.moveLayer(ROUTE_GUIDANCE_TRAVELED_LAYER_ID, "players-dots");
+        } else if (guidanceAboveTrail) {
+          map.moveLayer(ROUTE_GUIDANCE_TRAVELED_LAYER_ID);
         }
       }
       if (map.getLayer(ROUTE_GUIDANCE_LAYER_ID)) {
-        if (map.getLayer(ROUTE_RUN_LAYER_ID)) {
+        if (guidanceAboveTrail && map.getLayer("players-dots")) {
+          map.moveLayer(ROUTE_GUIDANCE_LAYER_ID, "players-dots");
+        } else if (!guidanceAboveTrail && map.getLayer(ROUTE_RUN_LAYER_ID)) {
           map.moveLayer(ROUTE_GUIDANCE_LAYER_ID, ROUTE_RUN_LAYER_ID);
         } else if (map.getLayer("players-dots")) {
           map.moveLayer(ROUTE_GUIDANCE_LAYER_ID, "players-dots");
+        } else if (guidanceAboveTrail) {
+          map.moveLayer(ROUTE_GUIDANCE_LAYER_ID);
         }
       }
     },
-    []
+    [guidanceAboveTrail]
   );
 
   const writeRouteGuidanceGeojson = useCallback(

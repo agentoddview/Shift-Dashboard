@@ -451,6 +451,9 @@ export type ShiftPlayerTimetableSummary = {
   tripPublicId?: string | null;
   status?: ShiftTimetableTripStatus | string | null;
   routeCode?: string | null;
+  direction?: string | null;
+  origin?: string | null;
+  destination?: string | null;
   scheduledDepartureAt?: string | null;
   currentStopSequence?: number | null;
   currentStopIsTimepoint?: boolean;
@@ -553,6 +556,12 @@ export type ShiftTimetableTrip = {
   plannedHeadwaySeconds?: number | null;
   headwayState?: ShiftTimetableHeadwayState | null;
   recoveryUntil?: string | null;
+  recoveryEndsAt?: string | null;
+  recoveryActive?: boolean;
+  holdUntil?: string | null;
+  holdAtStop?: string | null;
+  holdStopSequence?: number | null;
+  holdReason?: "scheduled_departure" | "timepoint" | "terminal_recovery" | string | null;
   holdSeconds?: number | null;
   isExtra?: boolean;
   countsForReliability?: boolean;
@@ -750,6 +759,95 @@ export type ShiftOperatorTimetable = {
   version: number;
   operator: (ShiftPlayerTimetableSummary & { robloxUserId?: number }) | null;
   history: ShiftTimetableTrip[];
+};
+
+export type ShiftOperatorAvailability = "no_shift" | "scheduled" | "starting" | "online" | "stale";
+
+export type ShiftOperatorState =
+  | "not_present"
+  | "wrong_team"
+  | "waiting_for_bus"
+  | "waiting_for_seat"
+  | "waiting_for_service"
+  | "waiting_for_dispatch"
+  | "assignment_pending"
+  | "assignment_failed"
+  | "scheduled_trip"
+  | "active_trip"
+  | "recovery"
+  | "free_drive";
+
+export type ShiftOperatorDisplayTimezone = {
+  id: string;
+  label: string;
+  abbreviation: string;
+};
+
+export type ShiftOperatorStateEnvelope = {
+  availability: ShiftOperatorAvailability;
+  operatorState: ShiftOperatorState;
+  serverTime: string;
+  displayTimezone: ShiftOperatorDisplayTimezone;
+  shift: CurrentShift | null;
+  server: (ShiftDispatchServer & {
+    serverKey: string | null;
+    placeId?: string | number | null;
+    jobId?: string | null;
+    heartbeatAt: string | null;
+    heartbeatAgeSeconds: number | null;
+    lastPlayerCount?: number | null;
+  }) | null;
+  presence: (ShiftPlayerPresence & { isLive?: boolean; seated?: boolean | null }) | null;
+  bus: (ShiftBusPresence & { imageUrl?: string | null }) | null;
+  routeAssignment: {
+    status?: ShiftRouteAssignmentStatus | "none" | null;
+    latestCommand?: ShiftRouteAssignment | null;
+    timetableAssignment?: Record<string, unknown> | null;
+    failureCode?: string | null;
+    failureMessage?: string | null;
+  } | null;
+  timetable: {
+    serviceState: ShiftTimetablePlanStatus | "not_started" | string;
+    version: number;
+    currentTrip: ShiftTimetableTrip | null;
+    followingTrip: ShiftTimetableTrip | ShiftPlayerTimetableSummary["followingTrip"] | null;
+    history: ShiftTimetableTrip[];
+  } | null;
+  conversation: {
+    unreadCount: number;
+    hasUnreadAlert: boolean;
+    lastMessage: ShiftConversationMessage | null;
+  };
+  hubDeepLink: string | null;
+};
+
+export type ShiftOperatorRouteRunPoint = {
+  id: number;
+  mapX?: number | null;
+  mapY?: number | null;
+  x?: number | null;
+  z?: number | null;
+  ts?: number | null;
+  speedMph?: number | null;
+};
+
+export type ShiftOperatorRouteRun = {
+  id: string | number;
+  routeCode: string | null;
+  vehicle: string | null;
+  startedAt: string | null;
+  currentStop?: string | null;
+  nextStop?: string | null;
+  points: ShiftOperatorRouteRunPoint[];
+};
+
+export type ShiftOperatorRouteRunResponse = {
+  serverId?: string | null;
+  run: ShiftOperatorRouteRun | null;
+  points?: ShiftOperatorRouteRunPoint[];
+  reset: boolean;
+  nextAfterPointId: number;
+  hasMore: boolean;
 };
 
 export type ShiftDispatchEvent = {
@@ -1304,6 +1402,69 @@ export async function getCurrentOperatorTimetable() {
   return fetchShiftJson<ShiftOperatorTimetable>(
     "/shifts/current/operator/timetable",
   );
+}
+
+export async function getCurrentOperatorState(signal?: AbortSignal) {
+  return fetchShiftJson<ShiftOperatorStateEnvelope>("/shifts/current/operator", { signal });
+}
+
+export async function getCurrentOperatorConversation(
+  options: {
+    afterId?: number;
+    beforeId?: number;
+    limit?: number;
+    seedLatest?: boolean;
+    signal?: AbortSignal;
+  } = {},
+) {
+  const params = new URLSearchParams({
+    limit: String(Math.min(100, Math.max(1, options.limit ?? 50))),
+  });
+  if (options.afterId !== undefined) params.set("afterId", String(Math.max(0, options.afterId)));
+  if (options.beforeId !== undefined) params.set("beforeId", String(Math.max(1, options.beforeId)));
+  if (options.seedLatest) params.set("seedLatest", "1");
+  return fetchShiftJson<ShiftConversationThread & { nextAfterId?: number; unreadCount?: number; hasUnreadAlert?: boolean }>(
+    `/shifts/current/operator/conversation?${params.toString()}`,
+    { signal: options.signal },
+  );
+}
+
+export async function sendCurrentOperatorConversationMessage(body: {
+  clientMessageId: string;
+  kind: "message" | "alert";
+  text: string;
+  replyToMessageId?: number | null;
+}) {
+  return fetchShiftJson<{ message: ShiftConversationMessage; idempotent: boolean }>(
+    "/shifts/current/operator/conversation/messages",
+    { method: "POST", body },
+  );
+}
+
+export async function markCurrentOperatorConversationRead(throughMessageId?: number | null) {
+  return fetchShiftJson<{ read: { conversationId: number; lastReadMessageId: number } | null }>(
+    "/shifts/current/operator/conversation/read",
+    { method: "POST", body: { throughMessageId: throughMessageId ?? null } },
+  );
+}
+
+export async function getCurrentOperatorRouteRun(
+  afterPointId?: number,
+  signal?: AbortSignal,
+) {
+  const params = new URLSearchParams();
+  if (afterPointId !== undefined) params.set("afterPointId", String(Math.max(0, afterPointId)));
+  const suffix = params.size ? `?${params.toString()}` : "";
+  const response = await fetchShiftJson<ShiftOperatorRouteRunResponse>(
+    `/shifts/current/operator/route-run${suffix}`,
+    { signal },
+  );
+  return {
+    ...response,
+    run: response.run
+      ? { ...response.run, points: response.points ?? response.run.points ?? [] }
+      : null,
+  };
 }
 
 export async function getShiftPlayerActions(

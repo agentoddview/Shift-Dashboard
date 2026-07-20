@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
 import { hasCompleteAccount } from "./auth";
 import { AccountGate } from "./components/AccountGate";
 import { AccountSettingsDialog } from "./components/AccountSettingsDialog";
@@ -6,7 +6,6 @@ import { AnnouncementRenderPage } from "./components/AnnouncementRenderPage";
 import { AuthDialog, type AuthDialogMode } from "./components/AuthDialog";
 import { ConfirmActionDialog } from "./components/ConfirmActionDialog";
 import { DashboardShell } from "./components/DashboardShell";
-import { DispatcherAccessPage, DispatchWorkspace } from "./components/DispatchWorkspace";
 import { NoShiftPage } from "./components/NoShiftPage";
 import { RoleCard } from "./components/RoleCard";
 import { ScheduleShiftFlow, type ScheduleSubmitMode } from "./components/ScheduleShiftFlow";
@@ -38,6 +37,9 @@ import {
 } from "./shifts";
 
 const AUTH_DIALOG_STORAGE_KEY = "shiftDashboardAuthDialogMode";
+const DispatchWorkspace = lazy(() => import("./components/DispatchWorkspace").then((module) => ({ default: module.DispatchWorkspace })));
+const DispatcherAccessPage = lazy(() => import("./components/DispatchWorkspace").then((module) => ({ default: module.DispatcherAccessPage })));
+const OperatorWorkspace = lazy(() => import("./components/OperatorWorkspace"));
 type Role = (typeof roles)[number];
 type ShiftAction = "cancel" | "start" | "end";
 
@@ -76,6 +78,15 @@ const shiftActionCopy: Record<
 
 function findRoleFromHash() {
   return roles.find((role) => role.href === window.location.hash) ?? null;
+}
+
+function WorkspaceLoadingFallback({ label }: { label: string }) {
+  return (
+    <div className="fixed inset-0 z-[100] grid place-content-center justify-items-center gap-3 bg-[#07101f] px-6 text-center text-white">
+      <span className="h-8 w-8 animate-spin rounded-full border-2 border-action border-t-transparent" aria-hidden="true" />
+      <strong className="text-sm">Loading {label}</strong>
+    </div>
+  );
 }
 
 export default function App() {
@@ -198,6 +209,7 @@ function ShiftDashboardApp() {
         const selectedCurrentShift = myShiftStatus?.currentShift ?? myShiftStatus?.nextScheduledShift ?? currentShift;
         const canManageShifts = Boolean(myShiftStatus?.canManageShifts ?? user?.permissions.canManageShifts);
         const isDispatcherRole = selectedRole?.title === "Dispatcher";
+        const isBusOperatorRole = selectedRole?.title === "Bus Operator";
         const isSupervisorRole = selectedRole?.title === "Supervisor";
         const hasCurrentShift = Boolean(selectedCurrentShift);
         const hubDeepLink = shiftConfig?.hubDeepLink ?? null;
@@ -408,8 +420,61 @@ function ShiftDashboardApp() {
         if (isDispatcherRole) {
           return (
             <>
-              {accountComplete && canManageShifts && user ? (
-                <DispatchWorkspace
+              <Suspense fallback={<WorkspaceLoadingFallback label="Dispatcher" />}>
+                {accountComplete && canManageShifts && user ? (
+                  <DispatchWorkspace
+                    user={user}
+                    theme={theme}
+                    isLoggingOut={isLoggingOut}
+                    onThemeToggle={toggleTheme}
+                    onBack={handleBackToRoles}
+                    onAuthRequired={() => {
+                      setAuthDialogMode("login");
+                      setIsAuthDialogOpen(true);
+                    }}
+                    onAccountSettings={handleAccountSettings}
+                    onLogout={handleLogoutAndShift}
+                  />
+                ) : (
+                  <DispatcherAccessPage
+                    accountComplete={accountComplete}
+                    onBack={handleBackToRoles}
+                    onLogin={() => {
+                      setAuthDialogMode(accountComplete ? "register" : "login");
+                      setIsAuthDialogOpen(true);
+                    }}
+                  />
+                )}
+              </Suspense>
+
+              <AuthDialog
+                isOpen={isAuthDialogOpen}
+                mode={authDialogMode}
+                user={user}
+                accountError={accountError}
+                isRefreshing={isRefreshingAccount}
+                onModeChange={setAuthDialogMode}
+                onRefresh={handleRefreshAccountAndShift}
+                onClose={() => setIsAuthDialogOpen(false)}
+              />
+              {accountSettingsDialog}
+            </>
+          );
+        }
+
+        if (
+          isBusOperatorRole &&
+          accountComplete &&
+          user &&
+          selectedCurrentShift &&
+          isSelectedShiftActive &&
+          !isShiftLoading &&
+          !shiftError
+        ) {
+          return (
+            <>
+              <Suspense fallback={<WorkspaceLoadingFallback label="Operator Console" />}>
+                <OperatorWorkspace
                   user={user}
                   theme={theme}
                   isLoggingOut={isLoggingOut}
@@ -421,18 +486,9 @@ function ShiftDashboardApp() {
                   }}
                   onAccountSettings={handleAccountSettings}
                   onLogout={handleLogoutAndShift}
+                  onShiftEnded={() => loadShiftState(true)}
                 />
-              ) : (
-                <DispatcherAccessPage
-                  accountComplete={accountComplete}
-                  onBack={handleBackToRoles}
-                  onLogin={() => {
-                    setAuthDialogMode(accountComplete ? "register" : "login");
-                    setIsAuthDialogOpen(true);
-                  }}
-                />
-              )}
-
+              </Suspense>
               <AuthDialog
                 isOpen={isAuthDialogOpen}
                 mode={authDialogMode}
@@ -481,7 +537,7 @@ function ShiftDashboardApp() {
                 onBack={handleBackToRoles}
                 onRetry={() => void loadShiftState(true)}
               />
-            ) : showNoShiftPage ? (
+            ) : showNoShiftPage && selectedRole ? (
               <NoShiftPage
                 roleTitle={selectedRole.title}
                 isSupervisor={isSupervisorRole}

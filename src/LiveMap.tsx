@@ -11,6 +11,7 @@ import type { RouteRunDetail } from "./api/routeRuns";
 import { useDispatchMapPreferences } from "./map/mapDisplayPreferences";
 import { useDispatchTrails } from "./hooks/useDispatchTrails";
 import MapDisplayPopover from "./components/MapDisplayPopover";
+import type { ShiftPlayerTimetableSummary } from "./shifts";
 
 export type LiveMapPlayerRecord = {
   userId: number;
@@ -32,6 +33,7 @@ export type LiveMapPlayerRecord = {
   freedriveEnabled?: boolean | null;
   conversationUnreadCount?: number;
   conversationHasUnreadAlert?: boolean;
+  timetable?: ShiftPlayerTimetableSummary | null;
   cash: number | null;
   position?: {
     worldX: number | null;
