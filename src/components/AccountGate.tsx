@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { fetchAccountUser, logoutAccount, type AccountUser } from "../auth";
+import { AccountTimeZoneProvider } from "../TimezoneContext";
+import { DEFAULT_TIME_ZONE, setActiveDisplayTimeZone } from "../timezone";
 
 type AccountGateProps = {
   children: (props: {
@@ -66,8 +68,11 @@ export function AccountGate({ children }: AccountGateProps) {
     }
   }, [loadUser]);
 
+  const displayTimeZone = user?.preferences?.timezone || DEFAULT_TIME_ZONE;
+  setActiveDisplayTimeZone(displayTimeZone);
+
   return (
-    <>
+    <AccountTimeZoneProvider timeZone={displayTimeZone}>
       {children({
         user,
         accountError: error,
@@ -77,6 +82,6 @@ export function AccountGate({ children }: AccountGateProps) {
         onRefreshAccount: handleRefresh,
         onLogout: handleLogout,
       })}
-    </>
+    </AccountTimeZoneProvider>
   );
 }

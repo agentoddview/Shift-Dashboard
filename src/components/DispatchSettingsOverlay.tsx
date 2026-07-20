@@ -10,6 +10,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { AccountUser } from "../auth";
+import { useAccountTimeZone } from "../TimezoneContext";
 import type { ShiftDispatchEvent } from "../shifts";
 import {
   useDispatchMapPreferences,
@@ -207,6 +208,7 @@ export default function DispatchSettingsOverlay({
   onAccountSettings,
   onLogout,
 }: DispatchSettingsOverlayProps) {
+  const { label: timeZoneLabel, abbreviation } = useAccountTimeZone();
   const [activeSection, setActiveSection] =
     useState<SettingsSectionId>("general");
   const titleId = useId();
@@ -490,6 +492,7 @@ export default function DispatchSettingsOverlay({
                     <span>
                       Dispatcher uses the shared NET Roblox and Discord account.
                     </span>
+                    <span>Times shown in {timeZoneLabel} · {abbreviation}.</span>
                   </div>
 
                   <div className="settings-overlay__account-stack">

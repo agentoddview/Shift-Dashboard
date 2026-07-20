@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useAccountTimeZone } from "../TimezoneContext";
 import type { Player } from "../dashboard";
 import { useTheme } from "../ThemeContext";
 import {
@@ -55,6 +56,7 @@ import {
   timingStateLabel,
   tripStatusLabel,
 } from "../utils/timetable";
+import { formatTimeInZone, getTimeZoneContextLabel, resolveDateTimeLocal, toDateTimeLocalValue } from "../timezone";
 import { Avatar } from "./Avatar";
 import TimetablePlanEditor from "./TimetablePlanEditor";
 import "./TimetableWorkspace.css";
@@ -117,18 +119,6 @@ function supportedTrips(trips: ShiftTimetableTrip[]) {
 function formatMetric(value: number | null | undefined, suffix = "") {
   if (typeof value !== "number" || !Number.isFinite(value)) return "—";
   return `${Math.round(value)}${suffix}`;
-}
-
-function toLocalInput(value: string | null | undefined) {
-  const date = value ? new Date(value) : new Date(Date.now() + 10 * 60_000);
-  if (Number.isNaN(date.getTime())) return "";
-  const offset = date.getTimezoneOffset() * 60_000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
-}
-
-function fromLocalInput(value: string) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
 function TimetableStatus({ trip }: { trip: ShiftTimetableTrip }) {
@@ -314,9 +304,10 @@ function OperationDialog({
   onSubmit: (values: OperationValues, confirmConflicts: boolean) => void;
 }) {
   const { theme } = useTheme();
+  const { timeZone } = useAccountTimeZone();
   const trip = "trip" in operation ? operation.trip : null;
   const [operatorId, setOperatorId] = useState(Number(trip?.operatorRobloxUserId || 0));
-  const [departureAt, setDepartureAt] = useState(toLocalInput(trip?.scheduledDepartureAt));
+  const [departureAt, setDepartureAt] = useState(toDateTimeLocalValue(trip?.scheduledDepartureAt, timeZone));
   const [delayMinutes, setDelayMinutes] = useState(0);
   const [headwayMinutes, setHeadwayMinutes] = useState(operation.type === "headway" ? Math.round(operation.route.headwaySeconds / 60) : 15);
   const [routeCode, setRouteCode] = useState(operation.type === "extra" ? LOWER_MYSTIC_TIMETABLE_ROUTE_CODES[0] : trip?.routeCode || LOWER_MYSTIC_TIMETABLE_ROUTE_CODES[0]);
@@ -338,7 +329,11 @@ function OperationDialog({
     routeState: { title: willPause ? "Pause route family" : "Resume route family", description: willPause ? "Active trips finish; future trips become suspended." : "Service regenerates from the current rolling horizon.", submit: willPause ? "Pause route" : "Resume route" },
   };
   const copy = labels[operation.type];
-  const values = (): OperationValues => ({ operatorId: operatorId || undefined, departureAt: fromLocalInput(departureAt) || undefined, delayMinutes, headwayMinutes, routeCode, note: note.trim() || undefined });
+  const departureResolution = resolveDateTimeLocal(departureAt, timeZone);
+  const requiresDeparture = operation.type === "retime" || operation.type === "extra" || operation.type === "headway";
+  const invalidDeparture = requiresDeparture && !delayMinutes && !departureResolution.date;
+  const operationTimeZoneLabel = getTimeZoneContextLabel(timeZone, departureResolution.date || new Date());
+  const values = (): OperationValues => ({ operatorId: operatorId || undefined, departureAt: departureResolution.date?.toISOString(), delayMinutes, headwayMinutes, routeCode, note: note.trim() || undefined });
   const resetPreview = () => { setRetimePreview(null); setPreviewError(null); };
   const previewRetime = async () => {
     setPreviewPending(true);
@@ -356,6 +351,8 @@ function OperationDialog({
           {operation.type === "retime" ? <><label><span>New departure</span><input type="datetime-local" value={departureAt} onChange={(event) => { setDepartureAt(event.target.value); resetPreview(); }} /></label><label><span>Or delay by minutes</span><input type="number" min="-60" max="180" value={delayMinutes} onChange={(event) => { setDelayMinutes(Number(event.target.value)); resetPreview(); }} /></label></> : null}
           {operation.type === "extra" ? <><label><span>Route</span><select value={routeCode} onChange={(event) => setRouteCode(event.target.value)}>{LOWER_MYSTIC_TIMETABLE_ROUTE_CODES.map((code) => <option key={code}>{code}</option>)}</select></label><label><span>Departure</span><input type="datetime-local" value={departureAt} onChange={(event) => setDepartureAt(event.target.value)} /></label><label><span>Operator (optional)</span><select value={operatorId || ""} onChange={(event) => setOperatorId(Number(event.target.value))}><option value="">Unassigned</option>{busOperators.map((player) => <option value={player.userId} key={player.userId}>{player.displayName} (@{player.username})</option>)}</select></label></> : null}
           {operation.type === "headway" ? <><label><span>Headway</span><div className="timetable-input-unit"><input type="number" min="2" max="120" value={headwayMinutes} onChange={(event) => setHeadwayMinutes(Number(event.target.value))} /><span>minutes</span></div></label><label><span>Effective at</span><input type="datetime-local" value={departureAt} onChange={(event) => setDepartureAt(event.target.value)} /></label></> : null}
+          {requiresDeparture ? <p className="timetable-operation-timezone">Times shown in {operationTimeZoneLabel}.</p> : null}
+          {requiresDeparture && departureResolution.message ? <p className="timetable-operation-error"><AlertTriangle size={13} />{departureResolution.message}</p> : null}
           <label><span>Audit note (optional)</span><textarea maxLength={300} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Reason or operating instruction" /></label>
           {operation.type === "retime" && retimePreview ? <section className={`timetable-retime-preview${retimePreview.requiresConfirmation ? " has-conflicts" : ""}`}>
             <header><div><small>Cascade preview</small><strong>{retimePreview.affectedTrips.length} trips move {formatDeviation(retimePreview.deltaSeconds)}</strong></div><span>{retimePreview.conflicts.length} conflicts</span></header>
@@ -364,7 +361,7 @@ function OperationDialog({
           </section> : null}
           {previewError ? <p className="timetable-operation-error"><AlertTriangle size={13} />{previewError}</p> : null}
         </div>
-        <footer><button type="button" className="timetable-button timetable-button--secondary" onClick={onClose} disabled={pending || previewPending}>Keep current</button><button type="button" className={`timetable-button ${operation.type === "cancel" ? "timetable-button--danger" : "timetable-button--primary"}`} disabled={pending || previewPending || ((operation.type === "assign" || operation.type === "reassign") && operatorId <= 0)} onClick={() => operation.type === "retime" && !retimePreview ? void previewRetime() : onSubmit(values(), Boolean(retimePreview?.requiresConfirmation))}>{pending ? "Applying…" : previewPending ? "Checking conflicts…" : operation.type === "retime" && !retimePreview ? "Preview retime" : operation.type === "retime" ? (retimePreview?.requiresConfirmation ? "Confirm conflicts & retime" : "Confirm retime") : copy.submit}</button></footer>
+        <footer><button type="button" className="timetable-button timetable-button--secondary" onClick={onClose} disabled={pending || previewPending}>Keep current</button><button type="button" className={`timetable-button ${operation.type === "cancel" ? "timetable-button--danger" : "timetable-button--primary"}`} disabled={pending || previewPending || invalidDeparture || ((operation.type === "assign" || operation.type === "reassign") && operatorId <= 0)} onClick={() => operation.type === "retime" && !retimePreview ? void previewRetime() : onSubmit(values(), Boolean(retimePreview?.requiresConfirmation))}>{pending ? "Applying…" : previewPending ? "Checking conflicts…" : operation.type === "retime" && !retimePreview ? "Preview retime" : operation.type === "retime" ? (retimePreview?.requiresConfirmation ? "Confirm conflicts & retime" : "Confirm retime") : copy.submit}</button></footer>
       </section>
     </div>,
     document.body,
@@ -380,6 +377,7 @@ export default function TimetableWorkspace({
   onOpenPlayer,
   onAuthRequired,
 }: TimetableWorkspaceProps) {
+  const { timeZone, label: timeZoneLabel, abbreviation } = useAccountTimeZone();
   const [timetable, setTimetable] = useState<ShiftDispatchTimetable | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -602,8 +600,8 @@ export default function TimetableWorkspace({
     <main className="timetable-workspace">
       <div className="timetable-workspace__inner">
         <header className="timetable-overview">
-          <div className="timetable-overview__title"><p>Lower Mystic · Browser local time</p><h2>Timetables</h2><span>Blocks, timepoints, recovery, and schedule adherence for the active shift.</span></div>
-          <div className="timetable-service-clock"><small>Service clock</small><strong>{new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", second: "2-digit" }).format(clock)}</strong><span>{serviceState.replace(/_/g, " ")} · {timetable?.freshness || (stale ? "stale" : "loading")}</span></div>
+          <div className="timetable-overview__title"><p>Lower Mystic · {timeZoneLabel} · {abbreviation}</p><h2>Timetables</h2><span>Blocks, timepoints, recovery, and schedule adherence for the active shift.</span></div>
+          <div className="timetable-service-clock"><small>Service clock</small><strong>{formatTimeInZone(clock, timeZone, true)}</strong><span>{serviceState.replace(/_/g, " ")} · {timetable?.freshness || (stale ? "stale" : "loading")}</span></div>
           <div className="timetable-overview__actions"><button type="button" className="timetable-button timetable-button--secondary" onClick={() => setPlanEditorOpen(true)} disabled={stale}><FilePenLine size={15} /> Plan & patterns</button><button type="button" className="timetable-button timetable-button--secondary" onClick={() => setOperation({ type: "extra" })} disabled={!timetable || serviceState !== "active" || stale}><Plus size={15} /> Extra</button><button type="button" className="timetable-button timetable-button--primary" onClick={() => void startService()} disabled={!canStart || operationPending}><Play size={15} /> {operationPending && canStart ? "Starting…" : serviceState === "active" ? "Service active" : "Start Service"}</button></div>
         </header>
 

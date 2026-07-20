@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { CurrentShift, ShiftLiveState, ShiftPlayerPresence, ShiftServerState } from "../shifts";
+import { getActiveDisplayTimeZone, getTimeZoneContextLabel } from "../timezone";
 import OperatorTimetablePanel from "./OperatorTimetablePanel";
 import { SFSymbol } from "./SFSymbol";
 
@@ -141,7 +142,7 @@ function formatShiftTime(shift: CurrentShift) {
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
-    timeZone: shift.timezone || undefined,
+    timeZone: getActiveDisplayTimeZone(),
   }).format(date);
 }
 
@@ -164,13 +165,13 @@ function formatShiftDateParts(shift: CurrentShift) {
   return {
     weekday: new Intl.DateTimeFormat(undefined, {
       weekday: "long",
-      timeZone: shift.timezone || undefined,
+      timeZone: getActiveDisplayTimeZone(),
     }).format(date),
     date: new Intl.DateTimeFormat(undefined, {
       month: "short",
       day: "numeric",
       year: "numeric",
-      timeZone: shift.timezone || undefined,
+      timeZone: getActiveDisplayTimeZone(),
     }).format(date),
   };
 }
@@ -185,17 +186,10 @@ function formatShiftTimeParts(shift: CurrentShift) {
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
-    timeZone: shift.timezone || undefined,
+    timeZone: getActiveDisplayTimeZone(),
   }).format(date);
 
-  const timezoneLabel = shift.timezone
-    ? new Intl.DateTimeFormat(undefined, {
-        timeZone: shift.timezone,
-        timeZoneName: "long",
-      })
-        .formatToParts(date)
-        .find((part) => part.type === "timeZoneName")?.value ?? shift.timezone
-    : "Local time";
+  const timezoneLabel = getTimeZoneContextLabel(getActiveDisplayTimeZone(), date);
 
   return {
     timeLabel,

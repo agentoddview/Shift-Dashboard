@@ -1,5 +1,6 @@
 import { AlertTriangle, CalendarClock, CheckCircle2, Clock3, LoaderCircle, Route } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useAccountTimeZone } from "../TimezoneContext";
 import {
   getCurrentOperatorTimetable,
   ShiftApiError,
@@ -15,6 +16,7 @@ import {
   routeProgressTimingLabel,
   tripStatusLabel,
 } from "../utils/timetable";
+import { formatTimeInZone } from "../timezone";
 
 type OperatorTimetablePanelProps = {
   theme: "dark" | "light";
@@ -29,6 +31,7 @@ function countdownUntil(value: string | null | undefined, now: number) {
 }
 
 export default function OperatorTimetablePanel({ theme }: OperatorTimetablePanelProps) {
+  const { timeZone, label: timeZoneLabel, abbreviation } = useAccountTimeZone();
   const [data, setData] = useState<ShiftOperatorTimetable | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -97,11 +100,11 @@ export default function OperatorTimetablePanel({ theme }: OperatorTimetablePanel
         <div>
           <p className="m-0 text-[11px] font-semibold uppercase tracking-[0.12em] text-action-dark">Lower Mystic service</p>
           <h2 className="mt-1 text-xl font-semibold tracking-[-0.02em]">My timetable</h2>
-          <p className={`mt-1 text-sm ${muted}`}>Times are shown in your device’s local timezone.</p>
+          <p className={`mt-1 text-sm ${muted}`}>Times shown in {timeZoneLabel} · {abbreviation}.</p>
         </div>
         <div className={`rounded-xl border px-4 py-2 text-right ${subSurface}`}>
           <small className={`block text-[10px] uppercase tracking-[0.1em] ${muted}`}>Service clock</small>
-          <strong className="tabular-nums">{new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", second: "2-digit" }).format(clock)}</strong>
+          <strong className="tabular-nums">{formatTimeInZone(clock, timeZone, true)}</strong>
           <span className={`ml-2 text-xs capitalize ${muted}`}>{data?.serviceState || "waiting"}</span>
         </div>
       </header>

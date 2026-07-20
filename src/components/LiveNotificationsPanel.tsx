@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 import { Bell, BellOff } from "lucide-react";
 import type { ShiftDispatchEvent } from "../shifts";
+import { formatTimeInZone } from "../timezone";
 import "./LiveNotificationsPanel.css";
 
 export type DispatchNotificationCategory = ShiftDispatchEvent["category"];
@@ -32,7 +33,7 @@ const CATEGORY_COLORS: Record<DispatchNotificationCategory, string> = {
 const formatEventTime = (value: number) => {
   const date = new Date(value * 1000);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });
+  return formatTimeInZone(date, undefined, true);
 };
 
 const getSnapshot = (event: ShiftDispatchEvent, key: "previous" | "current") => {

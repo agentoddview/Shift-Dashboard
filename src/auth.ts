@@ -19,6 +19,16 @@ export type AccountUser = {
     avatarUrl: string | null;
   } | null;
   permissions: AccountPermissions;
+  preferences?: {
+    timezone?: string | null;
+  };
+};
+
+export type AccountTimeZone = {
+  id: string;
+  label?: string | null;
+  abbreviation?: string | null;
+  offset?: string | null;
 };
 
 const accountsApiUrl = (
@@ -60,6 +70,52 @@ export async function logoutAccount() {
     method: "POST",
     credentials: "include",
   });
+}
+
+export async function fetchAccountTimeZones() {
+  const response = await fetch(`${authConfig.accountsApiUrl}/auth/timezones`, {
+    credentials: "include",
+  });
+
+  if (!response.ok) {
+    throw new Error(`Timezone catalog failed with status ${response.status}`);
+  }
+
+  const payload = (await response.json()) as
+    | AccountTimeZone[]
+    | {
+        defaultTimezone?: string;
+        timezones?: AccountTimeZone[];
+        zones?: AccountTimeZone[];
+      };
+
+  return {
+    defaultTimezone: Array.isArray(payload) ? "America/New_York" : payload.defaultTimezone || "America/New_York",
+    timezones: Array.isArray(payload) ? payload : payload.timezones || payload.zones || [],
+  };
+}
+
+export async function updateAccountPreferences(timezone: string) {
+  const response = await fetch(`${authConfig.accountsApiUrl}/auth/preferences`, {
+    method: "PATCH",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ timezone }),
+  });
+
+  if (!response.ok) {
+    let message = `Account preferences could not be saved (${response.status}).`;
+    try {
+      const payload = (await response.json()) as { error?: string; message?: string };
+      message = payload.message || payload.error || message;
+    } catch {
+      // Keep the status-based message for non-JSON responses.
+    }
+    throw new Error(message);
+  }
+
+  if (response.status === 204) return null;
+  return (await response.json()) as unknown;
 }
 
 export function hasCompleteAccount(user: AccountUser | null) {

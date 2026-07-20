@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
 import { hasCompleteAccount } from "./auth";
 import { AccountGate } from "./components/AccountGate";
+import { AccountSettingsDialog } from "./components/AccountSettingsDialog";
 import { AnnouncementRenderPage } from "./components/AnnouncementRenderPage";
 import { AuthDialog, type AuthDialogMode } from "./components/AuthDialog";
 import { ConfirmActionDialog } from "./components/ConfirmActionDialog";
@@ -89,6 +90,7 @@ function ShiftDashboardApp() {
   const { theme, toggleTheme } = useTheme();
   const [authDialogMode, setAuthDialogMode] = useState<AuthDialogMode>("login");
   const [isAuthDialogOpen, setIsAuthDialogOpen] = useState(false);
+  const [isAccountSettingsOpen, setIsAccountSettingsOpen] = useState(false);
   const [selectedRole, setSelectedRole] = useState<Role | null>(() => findRoleFromHash());
   const [isSchedulingShift, setIsSchedulingShift] = useState(false);
   const [shiftConfig, setShiftConfig] = useState<ShiftConfig | null>(null);
@@ -237,10 +239,16 @@ function ShiftDashboardApp() {
           setShiftActionNotice(null);
           setShiftActionError(null);
           setConfirmShiftAction(null);
+          setIsAccountSettingsOpen(false);
           window.history.pushState(null, "", "#role-selection-title");
         }
 
         function handleAccountSettings() {
+          setIsAccountSettingsOpen(true);
+        }
+
+        function handleManageConnections() {
+          setIsAccountSettingsOpen(false);
           setAuthDialogMode("register");
           setIsAuthDialogOpen(true);
         }
@@ -386,6 +394,16 @@ function ShiftDashboardApp() {
           "Shift Supervisor";
         const shiftHostAvatarUrl = user?.discord?.avatarUrl ?? null;
         const activeConfirmCopy = confirmShiftAction ? shiftActionCopy[confirmShiftAction] : null;
+        const accountSettingsDialog = (
+          <AccountSettingsDialog
+            isOpen={isAccountSettingsOpen}
+            user={user}
+            theme={theme}
+            onClose={() => setIsAccountSettingsOpen(false)}
+            onSaved={onRefreshAccount}
+            onManageConnections={handleManageConnections}
+          />
+        );
 
         if (isDispatcherRole) {
           return (
@@ -425,6 +443,7 @@ function ShiftDashboardApp() {
                 onRefresh={handleRefreshAccountAndShift}
                 onClose={() => setIsAuthDialogOpen(false)}
               />
+              {accountSettingsDialog}
             </>
           );
         }
@@ -559,6 +578,7 @@ function ShiftDashboardApp() {
               onRefresh={handleRefreshAccountAndShift}
               onClose={() => setIsAuthDialogOpen(false)}
             />
+            {accountSettingsDialog}
             <ConfirmActionDialog
               isOpen={Boolean(activeConfirmCopy)}
               title={activeConfirmCopy?.title ?? ""}

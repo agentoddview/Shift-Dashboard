@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { scheduleGames, type ScheduleGame } from "../data/schedule";
+import { EASTERN_TIME_ZONE, resolveZonedDateTime } from "../timezone";
 import { AnnouncementImageCard } from "./ScheduleShiftFlow";
 
 type AnnouncementRenderPayload = {
@@ -10,6 +11,9 @@ type AnnouncementRenderPayload = {
   date?: string;
   time?: string;
   timezone?: string;
+  scheduledStartAt?: string;
+  scheduledAt?: string;
+  scheduledFor?: string;
   notes?: string;
   hostName?: string;
   hostAvatarUrl?: string | null;
@@ -86,6 +90,41 @@ function getRenderGame(payload: AnnouncementRenderPayload): ScheduleGame {
   };
 }
 
+function getEasternRenderTime(payload: AnnouncementRenderPayload) {
+  const canonicalValue = payload.scheduledStartAt || payload.scheduledAt || payload.scheduledFor;
+  const canonicalInstant = canonicalValue ? new Date(canonicalValue) : null;
+  const fallbackInstant = !canonicalInstant || Number.isNaN(canonicalInstant.getTime())
+    ? resolveZonedDateTime(
+        payload.date ?? "",
+        payload.time ?? "",
+        payload.timezone ?? EASTERN_TIME_ZONE,
+      ).date
+    : canonicalInstant;
+
+  if (!fallbackInstant || Number.isNaN(fallbackInstant.getTime())) {
+    return { date: "", time: "" };
+  }
+
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: EASTERN_TIME_ZONE,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(fallbackInstant)
+      .map((part) => [part.type, part.value]),
+  ) as Record<string, string>;
+
+  return {
+    date: `${parts.year}-${parts.month}-${parts.day}`,
+    time: `${parts.hour}:${parts.minute}`,
+  };
+}
+
 function useCurrentHash() {
   const [hash, setHash] = useState(() => window.location.hash);
 
@@ -126,6 +165,7 @@ export function AnnouncementRenderPage() {
   const selectedGame = getRenderGame(payload);
   const renderWidth = getWidthFromHash(currentHash);
   const renderMode = payload.mode === "followup" || payload.mode === "closing" ? payload.mode : "announcement";
+  const easternRenderTime = getEasternRenderTime(payload);
 
   return (
     <main className="min-h-screen bg-[#070b14] p-0 text-white">
@@ -134,9 +174,9 @@ export function AnnouncementRenderPage() {
           mode={renderMode}
           selectedGame={selectedGame}
           selectedRoutes={payload.routes ?? []}
-          date={payload.date ?? ""}
-          time={payload.time ?? ""}
-          timezone={payload.timezone ?? "America/New_York"}
+          date={easternRenderTime.date}
+          time={easternRenderTime.time}
+          timezone={EASTERN_TIME_ZONE}
           notes={payload.notes ?? ""}
           hostName={payload.hostName?.trim() || "Shift Supervisor"}
           hostAvatarUrl={payload.hostAvatarUrl ?? null}

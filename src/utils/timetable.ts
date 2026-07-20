@@ -3,6 +3,7 @@ import type {
   ShiftTimetableTimingState,
   ShiftTimetableTripStatus,
 } from "../shifts";
+import { formatDateTimeInZone, formatTimeInZone, getActiveDisplayTimeZone } from "../timezone";
 
 export const TIMING_STATE_LABELS: Record<ShiftTimetableTimingState, string> = {
   ahead: "Ahead",
@@ -29,23 +30,14 @@ export function formatLocalTime(value: string | null | undefined, includeSeconds
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-    second: includeSeconds ? "2-digit" : undefined,
-  }).format(date);
+  return formatTimeInZone(date, getActiveDisplayTimeZone(), includeSeconds);
 }
 
 export function formatLocalDateTime(value: string | null | undefined) {
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(date);
+  return formatDateTimeInZone(date, getActiveDisplayTimeZone());
 }
 
 export function formatDurationSeconds(value: number | null | undefined) {

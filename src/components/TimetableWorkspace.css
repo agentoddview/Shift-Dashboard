@@ -367,6 +367,7 @@
 .timetable-retime-preview__conflicts p, .timetable-retime-preview__clear, .timetable-operation-error { margin: 0; display: flex; align-items: flex-start; gap: 6px; color: #fde68a; font-size: 10px; line-height: 1.4; }
 .timetable-retime-preview__clear { color: #86efac; }
 .timetable-operation-error { color: #fda4af; }
+.timetable-operation-timezone { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.45; }
 
 @media (max-width: 1360px) {
   .timetable-board.has-inspector { grid-template-columns: minmax(600px,1fr) 360px; }

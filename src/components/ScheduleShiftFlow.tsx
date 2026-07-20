@@ -1,11 +1,19 @@
 import { useMemo, useState, type ReactNode } from "react";
 import {
   scheduleGames as defaultScheduleGames,
-  scheduleTimezones,
   type ScheduleGame,
 } from "../data/schedule";
 import type { ShiftPayload } from "../shifts";
+import {
+  DEFAULT_TIME_ZONE,
+  EASTERN_TIME_ZONE,
+  formatDateTimeInZone,
+  getTimeZoneContextLabel,
+  getTimeZoneLabel as getSharedTimeZoneLabel,
+  resolveZonedDateTime,
+} from "../timezone";
 import { SFSymbol } from "./SFSymbol";
+import { TimeZonePicker } from "./TimeZonePicker";
 
 export type ScheduleSubmitMode = "schedule" | "vote";
 
@@ -94,52 +102,11 @@ function getSlotCount(routes: string[]) {
 }
 
 function getTimezoneLabel(value: string) {
-  return scheduleTimezones.find((timezone) => timezone.value === value)?.label ?? "Not selected";
-}
-
-function getTimeZoneOffsetMillis(timezone: string, dateValue: Date) {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: timezone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(dateValue);
-
-  const dateParts = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-  const zonedAsUtc = Date.UTC(
-    Number(dateParts.year),
-    Number(dateParts.month) - 1,
-    Number(dateParts.day),
-    Number(dateParts.hour),
-    Number(dateParts.minute),
-    Number(dateParts.second),
-  );
-
-  return zonedAsUtc - dateValue.getTime();
+  return value ? getSharedTimeZoneLabel(value) : "Not selected";
 }
 
 function getScheduledDate(date: string, time: string, timezone: string) {
-  if (!date || !time || !timezone) {
-    return null;
-  }
-
-  const [year, month, day] = date.split("-").map(Number);
-  const [hour, minute] = time.split(":").map(Number);
-
-  if ([year, month, day, hour, minute].some((value) => Number.isNaN(value))) {
-    return null;
-  }
-
-  const utcGuess = new Date(Date.UTC(year, month - 1, day, hour, minute));
-  const firstOffset = getTimeZoneOffsetMillis(timezone, utcGuess);
-  const firstPass = new Date(utcGuess.getTime() - firstOffset);
-  const secondOffset = getTimeZoneOffsetMillis(timezone, firstPass);
-
-  return new Date(utcGuess.getTime() - secondOffset);
+  return resolveZonedDateTime(date, time, timezone).date;
 }
 
 function formatRelativeTime(dateValue: Date) {
@@ -164,7 +131,7 @@ function formatRelativeTime(dateValue: Date) {
   return relativeFormatter.format(Math.round(diffMs / matchingUnit.ms), matchingUnit.unit);
 }
 
-function getTimeSummary(date: string, time: string, timezone: string) {
+function getTimeSummary(date: string, time: string, timezone: string, displayTimezone = timezone) {
   const scheduledDate = getScheduledDate(date, time, timezone);
 
   if (!scheduledDate) {
@@ -176,10 +143,11 @@ function getTimeSummary(date: string, time: string, timezone: string) {
       hour: "numeric",
       minute: "2-digit",
       hour12: true,
-      timeZone: timezone,
+      timeZone: displayTimezone,
     }).format(scheduledDate),
-    timezoneLabel: getTimezoneLabel(timezone),
+    timezoneLabel: getTimeZoneContextLabel(displayTimezone, scheduledDate),
     relativeLabel: formatRelativeTime(scheduledDate),
+    scheduledDate,
   };
 }
 
@@ -463,6 +431,7 @@ function DateTimeStep({
   onTimezoneChange: (value: string) => void;
 }) {
   const timeSummary = getTimeSummary(date, time, timezone);
+  const timeResolution = date && time && timezone ? resolveZonedDateTime(date, time, timezone) : null;
 
   return (
     <div className="space-y-6">
@@ -490,23 +459,25 @@ function DateTimeStep({
           />
         </ScheduleField>
         <ScheduleField icon="globe" label="Timezone">
-          <select
-            className={inputClassName}
+          <TimeZonePicker
             value={timezone}
-            onInput={(event) => onTimezoneChange(event.currentTarget.value)}
-            onChange={(event) => onTimezoneChange(event.target.value)}
-          >
-            <option value="" disabled>
-              Choose timezone
-            </option>
-            {scheduleTimezones.map((timeZone) => (
-              <option key={timeZone.value} value={timeZone.value}>
-                {timeZone.label}
-              </option>
-            ))}
-          </select>
+            onChange={onTimezoneChange}
+            theme="dark"
+            variant="schedule"
+            ariaLabel="Shift scheduling timezone"
+            referenceDate={timeSummary?.scheduledDate ?? null}
+          />
         </ScheduleField>
       </div>
+
+      {timeResolution?.message ? (
+        <div
+          className={`rounded-lg border p-4 text-sm leading-6 ${timeResolution.status === "nonexistent" || timeResolution.status === "invalid" ? "border-red-400/30 bg-red-400/10 text-red-100" : "border-amber-300/30 bg-amber-300/10 text-amber-50"}`}
+          role={timeResolution.status === "ambiguous" ? "status" : "alert"}
+        >
+          {timeResolution.message}
+        </div>
+      ) : null}
 
       {timeSummary ? (
         <div className="rounded-lg border border-action/24 bg-action/10 p-4">
@@ -634,8 +605,35 @@ function AnnouncementLocationName({ game, className }: { game: Game; className: 
   );
 }
 
-function DateDisplay({ value, large = false }: { value: string; large?: boolean }) {
-  const dateParts = getDateDisplayParts(value);
+function DateDisplay({
+  value,
+  large = false,
+  instant,
+  timeZone,
+}: {
+  value: string;
+  large?: boolean;
+  instant?: Date | null;
+  timeZone?: string;
+}) {
+  const dateParts = instant && timeZone
+    ? {
+        weekday: formatDateTimeInZone(instant, timeZone, {
+          weekday: "long",
+          month: undefined,
+          day: undefined,
+          hour: undefined,
+          minute: undefined,
+        }),
+        date: formatDateTimeInZone(instant, timeZone, {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+          hour: undefined,
+          minute: undefined,
+        }),
+      }
+    : getDateDisplayParts(value);
 
   return (
     <span className="block">
@@ -733,6 +731,28 @@ function DiscordEmbedPreview({
   hostAvatarUrl?: string | null;
 }) {
   const timeSummary = getTimeSummary(date, time, timezone);
+  const nativeSummary = timeSummary
+    ? {
+        when: new Intl.DateTimeFormat(undefined, {
+          weekday: "long",
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+        }).format(timeSummary.scheduledDate),
+        starts: timeSummary.relativeLabel,
+        eastern: formatDateTimeInZone(timeSummary.scheduledDate, EASTERN_TIME_ZONE, {
+          weekday: "long",
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+          timeZoneName: "short",
+        }),
+      }
+    : null;
   const notesText = notes.trim() || "No additional notes provided.";
   const showMbtaLogo = isMbtaGame(selectedGame);
   const slotCount = getSlotCount(selectedRoutes);
@@ -753,6 +773,13 @@ function DiscordEmbedPreview({
           </div>
 
           <p className="mt-2 text-sm leading-6 text-white/78">React below to be notified or claim route support.</p>
+
+          <div className="mt-3 rounded-lg border border-white/10 bg-black/18 px-3 py-2 text-sm leading-6 text-white/78">
+            <p><strong className="text-white">When:</strong> {nativeSummary?.when ?? "Time not selected"}</p>
+            <p><strong className="text-white">Starts:</strong> {nativeSummary?.starts ?? "Time not selected"}</p>
+            <p><strong className="text-white">Eastern reference:</strong> {nativeSummary?.eastern ?? "Time not selected"}</p>
+            <p className="mt-1 text-xs text-white/42">Discord renders When and Starts in each viewer’s local timezone.</p>
+          </div>
 
           <div className="mt-3 overflow-hidden rounded-lg border border-white/10 bg-[#2b2d31]">
             <div className="border-l-4 border-action p-4">
@@ -991,7 +1018,7 @@ export function AnnouncementImageCard({
     return <ShiftClosingImageCard selectedGame={selectedGame} />;
   }
 
-  const timeSummary = getTimeSummary(date, time, timezone);
+  const timeSummary = getTimeSummary(date, time, timezone, EASTERN_TIME_ZONE);
   const notesText = notes.trim() || "No additional notes provided.";
   const backgroundImageSrc = selectedGame.announcementImageSrc ?? selectedGame.imageSrc;
   const attendanceCallout = getAttendanceCallout(voting);
@@ -1041,7 +1068,12 @@ export function AnnouncementImageCard({
             <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/38 p-4 backdrop-blur-md">
               <p className="text-xs font-semibold uppercase tracking-normal text-white/70">Date</p>
               <div className="mt-2">
-                <DateDisplay value={date} large />
+                <DateDisplay
+                  value={date}
+                  large
+                  instant={timeSummary?.scheduledDate ?? null}
+                  timeZone={EASTERN_TIME_ZONE}
+                />
               </div>
             </div>
             <div className="announcement-glass-shadow rounded-lg border border-white/14 bg-black/38 p-4 backdrop-blur-md">
@@ -1345,7 +1377,7 @@ export function ScheduleShiftFlow({
   const [selectedRoutes, setSelectedRoutes] = useState<string[]>([]);
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
-  const [timezone, setTimezone] = useState("");
+  const [timezone, setTimezone] = useState(DEFAULT_TIME_ZONE);
   const [notes, setNotes] = useState("");
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [actionTone, setActionTone] = useState<"neutral" | "success" | "error">("neutral");
@@ -1446,10 +1478,11 @@ export function ScheduleShiftFlow({
       return null;
     }
 
-    const scheduledDate = getScheduledDate(date, time, timezone);
-    if (!scheduledDate) {
+    const scheduledResolution = resolveZonedDateTime(date, time, timezone);
+    const scheduledDate = scheduledResolution.date;
+    if (!scheduledDate || scheduledResolution.status === "nonexistent" || scheduledResolution.status === "invalid") {
       setActionTone("error");
-      setActionNotice("Select a valid date, time, and timezone before creating a shift.");
+      setActionNotice(scheduledResolution.message || "Select a valid date, time, and timezone before creating a shift.");
       return null;
     }
 
