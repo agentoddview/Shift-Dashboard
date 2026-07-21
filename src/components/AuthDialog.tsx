@@ -15,6 +15,7 @@ type AuthDialogProps = {
   onModeChange: (mode: AuthDialogMode) => void;
   onRefresh: () => Promise<void>;
   onClose: () => void;
+  returnToPath?: string;
 };
 
 function ConnectionStatus({
@@ -64,6 +65,7 @@ export function AuthDialog({
   onModeChange,
   onRefresh,
   onClose,
+  returnToPath = "/",
 }: AuthDialogProps) {
   if (!isOpen) return null;
 
@@ -108,14 +110,14 @@ export function AuthDialog({
 
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
               <a
-                href={getLoginUrl("roblox")}
+                href={getLoginUrl("roblox", returnToPath)}
                 onClick={rememberDialogMode}
                 className="inline-flex min-h-11 items-center justify-center rounded-full bg-action px-5 text-[17px] font-normal text-white outline-none transition duration-200 hover:bg-action-focus active:scale-95 focus-visible:ring-2 focus-visible:ring-action-focus focus-visible:ring-offset-2 focus-visible:ring-offset-black"
               >
                 Login with Roblox
               </a>
               <a
-                href={getLoginUrl("discord")}
+                href={getLoginUrl("discord", returnToPath)}
                 onClick={rememberDialogMode}
                 className="inline-flex min-h-11 items-center justify-center rounded-full border border-action bg-transparent px-5 text-[17px] font-normal text-action-dark outline-none transition duration-200 hover:bg-action hover:text-white active:scale-95 focus-visible:ring-2 focus-visible:ring-action-focus focus-visible:ring-offset-2 focus-visible:ring-offset-black"
               >
@@ -152,14 +154,14 @@ export function AuthDialog({
 
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
               <a
-                href={getLoginUrl("roblox")}
+                href={getLoginUrl("roblox", returnToPath)}
                 onClick={rememberDialogMode}
                 className="inline-flex min-h-11 items-center justify-center rounded-full bg-action px-5 text-[17px] font-normal text-white outline-none transition duration-200 hover:bg-action-focus active:scale-95 focus-visible:ring-2 focus-visible:ring-action-focus focus-visible:ring-offset-2 focus-visible:ring-offset-black"
               >
                 Connect Roblox
               </a>
               <a
-                href={getLoginUrl("discord")}
+                href={getLoginUrl("discord", returnToPath)}
                 onClick={rememberDialogMode}
                 className="inline-flex min-h-11 items-center justify-center rounded-full border border-action bg-transparent px-5 text-[17px] font-normal text-action-dark outline-none transition duration-200 hover:bg-action hover:text-white active:scale-95 focus-visible:ring-2 focus-visible:ring-action-focus focus-visible:ring-offset-2 focus-visible:ring-offset-black"
               >

@@ -48,8 +48,9 @@ export const authConfig = {
   siteUrl,
 };
 
-export function getLoginUrl(provider: "roblox" | "discord") {
-  const returnTo = `${authConfig.siteUrl}/`;
+export function getLoginUrl(provider: "roblox" | "discord", returnToPath = "/") {
+  const safePath = returnToPath.startsWith("/") && !returnToPath.startsWith("//") ? returnToPath : "/";
+  const returnTo = new URL(safePath, `${authConfig.siteUrl}/`).toString();
   return `${authConfig.accountsApiUrl}/auth/${provider}/login?returnTo=${encodeURIComponent(returnTo)}`;
 }
 

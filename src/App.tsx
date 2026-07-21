@@ -7,6 +7,7 @@ import { AuthDialog, type AuthDialogMode } from "./components/AuthDialog";
 import { ConfirmActionDialog } from "./components/ConfirmActionDialog";
 import { DashboardShell } from "./components/DashboardShell";
 import { NoShiftPage } from "./components/NoShiftPage";
+import { JoinHubPage } from "./components/JoinHubPage";
 import { RoleCard } from "./components/RoleCard";
 import { ScheduleShiftFlow, type ScheduleSubmitMode } from "./components/ScheduleShiftFlow";
 import {
@@ -116,6 +117,7 @@ function ShiftDashboardApp() {
   const [shiftActionNotice, setShiftActionNotice] = useState<string | null>(null);
   const [shiftActionError, setShiftActionError] = useState<string | null>(null);
   const scheduleFlowGames = useMemo(() => createScheduleGamesFromConfig(shiftConfig?.games), [shiftConfig?.games]);
+  const isJoinRoute = window.location.pathname.replace(/\/+$/, "") === "/join";
 
   const loadShiftState = useCallback(async (refreshOnly = false) => {
     if (refreshOnly) {
@@ -199,6 +201,7 @@ function ShiftDashboardApp() {
       {({
         user,
         accountError,
+        isAccountLoading,
         isRefreshingAccount,
         isLoggingOut,
         onRefreshAccount,
@@ -416,6 +419,44 @@ function ShiftDashboardApp() {
             onManageConnections={handleManageConnections}
           />
         );
+
+        if (isJoinRoute) {
+          return (
+            <DashboardShell
+              user={accountMenuUser}
+              isLoggingOut={isLoggingOut}
+              theme={theme}
+              onThemeToggle={toggleTheme}
+              onAccountSettings={handleAccountSettings}
+              onLogout={handleLogoutAndShift}
+            >
+              <JoinHubPage
+                user={user}
+                accountComplete={hasCompleteAccount(user)}
+                accountError={accountError}
+                hubDeepLink={shiftConfig?.hubDeepLink ?? null}
+                isLoading={isAccountLoading || isShiftLoading}
+                theme={theme}
+                onSetupAccount={() => {
+                  setAuthDialogMode("register");
+                  setIsAuthDialogOpen(true);
+                }}
+              />
+              <AuthDialog
+                isOpen={isAuthDialogOpen}
+                mode={authDialogMode}
+                user={user}
+                accountError={accountError}
+                isRefreshing={isRefreshingAccount}
+                onModeChange={setAuthDialogMode}
+                onRefresh={handleRefreshAccountAndShift}
+                onClose={() => setIsAuthDialogOpen(false)}
+                returnToPath="/join"
+              />
+              {accountSettingsDialog}
+            </DashboardShell>
+          );
+        }
 
         if (isDispatcherRole) {
           return (
