@@ -27,6 +27,7 @@ type RouteAssignmentWorkspaceProps = {
   onAssign: (userId: number, routeCode: string) => Promise<ShiftRouteAssignment>;
   onAssignScheduledTrip: (userId: number, trip: ShiftTimetableTrip) => Promise<ShiftRouteAssignment>;
   onOpenPlayer: (userId: number) => void;
+  onOpenTimetable?: (focus: { tripId?: string | number | null; blockId?: string | null }) => void;
   onPlayerContextMenu?: (event: MouseEvent<HTMLElement>, userId: number) => void;
 };
 
@@ -220,6 +221,7 @@ export default function RouteAssignmentWorkspace({
   onAssign,
   onAssignScheduledTrip,
   onOpenPlayer,
+  onOpenTimetable,
   onPlayerContextMenu,
 }: RouteAssignmentWorkspaceProps) {
   const [selections, setSelections] = useState<Record<number, string>>({});
@@ -464,7 +466,7 @@ export default function RouteAssignmentWorkspace({
                           </span>
                         ) : null}
                         {item.timetable ? (
-                          <span className={`route-assignment-row__schedule route-assignment-row__schedule--${item.timetable.timingState || "no_data"}`}>
+                          <button type="button" className={`route-assignment-row__schedule route-assignment-row__schedule--${item.timetable.timingState || "no_data"}`} onClick={() => onOpenTimetable?.({ tripId: item.timetable?.tripId, blockId: item.timetable?.blockId })} disabled={!onOpenTimetable}>
                             <strong>{item.timetable.tripPublicId || item.timetable.tripId || "Scheduled trip"}</strong>
                             <span>
                               {item.timetable.blockPublicId || item.timetable.blockId || "No block"} · {formatLocalTime(item.timetable.scheduledDepartureAt)}
@@ -472,7 +474,8 @@ export default function RouteAssignmentWorkspace({
                             {typeof item.timetable.deviationSeconds === "number" ? (
                               <small>{timingStateLabel(item.timetable.timingState)} · {formatDeviation(item.timetable.deviationSeconds)}</small>
                             ) : null}
-                          </span>
+                            {onOpenTimetable ? <span className="route-assignment-row__schedule-action"><CalendarClock size={11} /> View block</span> : null}
+                          </button>
                         ) : null}
                       </div>
 

@@ -52,7 +52,7 @@ import {
 import RouteTimelineMenu from "./RouteTimelineMenu";
 import RouteAssignmentWorkspace from "./RouteAssignmentWorkspace";
 import StopSelectMenu from "./StopSelectMenu";
-import TimetableWorkspace from "./TimetableWorkspace";
+import TimetableWorkspace, { type TimetableWorkspaceFocus } from "./TimetableWorkspace";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "../dashboardLayout.css";
 import "../ProductionDispatch.css";
@@ -288,6 +288,7 @@ export function DispatchWorkspace({
   const [accessDenied, setAccessDenied] = useState(false);
   const [panelMode, setPanelMode] = useState<PanelMode>("servers");
   const [workspacePage, setWorkspacePage] = useState<"dispatch" | "routes" | "timetables">("dispatch");
+  const [timetableFocus, setTimetableFocus] = useState<TimetableWorkspaceFocus | null>(null);
   const [selectionKind, setSelectionKind] = useState<"player" | "stop" | null>(null);
   const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
   const [selectedStopName, setSelectedStopName] = useState<string | null>(null);
@@ -816,6 +817,15 @@ export function DispatchWorkspace({
     if (center) setCenterPlayerNonce((value) => value + 1);
   }, []);
 
+  const openTimetable = useCallback((focus: { tripId?: string | number | null; blockId?: string | number | null }) => {
+    setTimetableFocus((current) => ({
+      tripId: focus.tripId ?? null,
+      blockId: focus.blockId ?? null,
+      nonce: (current?.nonce || 0) + 1,
+    }));
+    setWorkspacePage("timetables");
+  }, []);
+
   const openConversation = useCallback((userId?: number | null) => {
     setWorkspacePage("dispatch");
     setPanelMode("conversations");
@@ -911,6 +921,15 @@ export function DispatchWorkspace({
       setActionSubmitting(false);
     }
   }, [shiftId]);
+
+  const recoverPlayerRouteSystem = useCallback((userId: number, mode: "refresh" | "full_reset") => {
+    const request: ShiftPlayerActionRequest = mode === "full_reset"
+      ? { action: "recover_route_system", mode, confirmReset: true }
+      : { action: "recover_route_system", mode };
+    void submitPlayerAction(userId, request)
+      .then(() => setActionNotice(mode === "full_reset" ? "Full route-system reset queued and added to the audit history." : "Destination and route UI refresh queued."))
+      .catch((nextError) => setActionNotice(nextError instanceof Error ? nextError.message : "Route-system recovery failed."));
+  }, [submitPlayerAction]);
 
   const handleActionIntent = useCallback((action: PlayerActionId, userId: number) => {
     if (getActionDisabledReason(action, userId)) return;
@@ -1157,6 +1176,7 @@ export function DispatchWorkspace({
           conversationUnreadCount={selectedPlayer?.conversationUnreadCount || 0}
           conversationHasUnreadAlert={Boolean(selectedPlayer?.conversationHasUnreadAlert)}
           onOpenConversation={() => selectedPlayer && openConversation(selectedPlayer.userId)}
+          onOpenTimetable={openTimetable}
         />
       ) : panelMode === "route" ? (
         <RouteTimelineMenu
@@ -1374,6 +1394,7 @@ export function DispatchWorkspace({
           onAssign={assignRoute}
           onAssignScheduledTrip={assignScheduledTrip}
           onOpenPlayer={openPlayerFromRoutes}
+          onOpenTimetable={openTimetable}
           onPlayerContextMenu={openPlayerContextMenu}
         />
       ) : workspacePage === "timetables" ? (
@@ -1382,9 +1403,13 @@ export function DispatchWorkspace({
           serverKey={serverKey}
           stale={stale}
           players={normalizedPlayers}
+          presence={players}
           avatarUrl={avatarUrl}
           onOpenPlayer={openPlayerFromRoutes}
           onAuthRequired={onAuthRequired}
+          focus={timetableFocus}
+          recoveryPending={actionPending}
+          onRecoverRoute={recoverPlayerRouteSystem}
         />
       ) : (
       <LiveMap

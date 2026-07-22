@@ -15,6 +15,7 @@ import {
   RefreshCw,
   Route,
   TimerReset,
+  UserRoundCheck,
   UserRoundPlus,
   X,
   XCircle,
@@ -29,6 +30,7 @@ import {
   cancelShiftTimetableTrip,
   changeShiftTimetableHeadway,
   createExtraShiftTimetableTrip,
+  getShiftDispatchTimetableBlock,
   getShiftDispatchTimetable,
   getShiftDispatchTimetableTrip,
   LOWER_MYSTIC_TIMETABLE_ROUTE_CODES,
@@ -41,10 +43,20 @@ import {
   startShiftTimetableService,
   type ShiftDispatchTimetable,
   type ShiftTimetableBlock,
+  type ShiftTimetableAssignmentHistory,
+  type ShiftPlayerPresence,
   type ShiftTimetableRouteFamily,
   type ShiftTimetableRetimePreview,
   type ShiftTimetableTrip,
 } from "../shifts";
+import {
+  attentionReasonLabel,
+  buildTimetableBoardGroups,
+  mergeTimetableTripDetail,
+  representativeTripForBlock,
+  timetableBlockKey,
+  tripsForTimetableBlock,
+} from "../utils/timetableBoard";
 import {
   formatDeviation,
   formatDurationSeconds,
@@ -82,34 +94,29 @@ type TimetableWorkspaceProps = {
   avatarUrl: (userId: number) => string;
   onOpenPlayer: (userId: number) => void;
   onAuthRequired: () => void;
+  focus?: TimetableWorkspaceFocus | null;
+  presence: ShiftPlayerPresence[];
+  recoveryPending?: boolean;
+  onRecoverRoute?: (userId: number, mode: "refresh" | "full_reset") => void;
+};
+
+export type TimetableWorkspaceFocus = {
+  tripId?: string | number | null;
+  blockId?: string | number | null;
+  nonce: number;
 };
 
 const GROUPS: Array<{ key: GroupKey; label: string; description: string }> = [
-  { key: "needsOperator", label: "Needs operator", description: "Trips without a block operator." },
+  { key: "needsOperator", label: "Unassigned blocks", description: "The next unassigned departure from each block. Later trips remain visible in the complete block schedule." },
   { key: "active", label: "Active now", description: "Trips currently in service." },
   { key: "upcoming", label: "Upcoming", description: "Scheduled departures in the rolling horizon." },
-  { key: "attention", label: "Attention", description: "Paused blocks and service exceptions." },
+  { key: "attention", label: "Attention", description: "Only paused blocks and conditions that require dispatcher intervention. One row represents each affected block." },
   { key: "completed", label: "Completed", description: "Finished scheduled trips." },
   { key: "missedCancelled", label: "Service exceptions", description: "Each trip retains its exact missed, cancelled, or incomplete status." },
 ];
 
-const ACTIVE_STATUSES = new Set(["active", "overdue"]);
-const FINISHED_STATUSES = new Set(["completed"]);
-const MISSED_STATUSES = new Set(["missed", "cancelled", "incomplete"]);
-
 function isAbortError(error: unknown) {
   return Boolean(error && typeof error === "object" && "name" in error && error.name === "AbortError");
-}
-
-function fallbackGroups(trips: ShiftTimetableTrip[]): ShiftDispatchTimetable["groups"] {
-  return {
-    needsOperator: trips.filter((trip) => !trip.operatorRobloxUserId && !MISSED_STATUSES.has(trip.status) && !FINISHED_STATUSES.has(trip.status)).map((trip) => trip.id),
-    active: trips.filter((trip) => ACTIVE_STATUSES.has(trip.status)).map((trip) => trip.id),
-    upcoming: trips.filter((trip) => ["scheduled", "reserved", "extra"].includes(trip.status)).map((trip) => trip.id),
-    completed: trips.filter((trip) => FINISHED_STATUSES.has(trip.status)).map((trip) => trip.id),
-    missedCancelled: trips.filter((trip) => MISSED_STATUSES.has(trip.status)).map((trip) => trip.id),
-    attention: trips.filter((trip) => ["suspended"].includes(trip.status)).map((trip) => trip.id),
-  };
 }
 
 function supportedTrips(trips: ShiftTimetableTrip[]) {
@@ -144,6 +151,7 @@ function actualDwellSeconds(arrivalAt?: string | null, departureAt?: string | nu
 
 function TripRow({
   trip,
+  attentionReason,
   selected,
   player,
   avatarUrl,
@@ -152,6 +160,7 @@ function TripRow({
 }: {
   key?: string | number;
   trip: ShiftTimetableTrip;
+  attentionReason?: string | null;
   selected: boolean;
   player: Player | null;
   avatarUrl: (userId: number) => string;
@@ -171,7 +180,10 @@ function TripRow({
           <strong>Next stop · {trip.nextStop || "Not reported"}</strong>
           <span>Timepoint {trip.nextTimepoint || "N/A"} · {formatLocalTime(trip.nextTimepointScheduledAt)}{trip.etaAt ? ` · ETA ${formatLocalTime(trip.etaAt)}` : ""}</span>
         </span>
-        <span className="timetable-trip-row__status"><TimetableStatus trip={trip} />{trip.headwayState && trip.headwayState !== "no_data" ? <small className={`is-${trip.headwayState}`}>{headwayStateLabel(trip.headwayState)} · {formatDurationSeconds(trip.headwaySeconds)} / {formatDurationSeconds(trip.plannedHeadwaySeconds)} planned</small> : null}</span>
+        <span className="timetable-trip-row__status">
+          <TimetableStatus trip={trip} />
+          {attentionReason ? <small className="is-attention">{attentionReasonLabel(attentionReason)}</small> : trip.headwayState && trip.headwayState !== "no_data" ? <small className={`is-${trip.headwayState}`}>{headwayStateLabel(trip.headwayState)} · {formatDurationSeconds(trip.headwaySeconds)} / {formatDurationSeconds(trip.plannedHeadwaySeconds)} planned</small> : null}
+        </span>
         <ChevronRight size={16} className="timetable-trip-row__chevron" />
       </button>
       <button type="button" className="timetable-trip-row__operator" onClick={() => operatorId > 0 && onOpenPlayer(operatorId)} disabled={operatorId <= 0}>
@@ -185,21 +197,37 @@ function TripRow({
 function TripInspector({
   trip,
   block,
+  blockTrips,
+  blockAssignments,
+  blockDetailError,
   disabled,
   player,
   avatarUrl,
   onClose,
   onOpenPlayer,
+  onSelectTrip,
   onOperation,
+  recoveryCapabilities,
+  recoveryPending,
+  onRefreshRoute,
+  onRequestFullReset,
 }: {
   trip: ShiftTimetableTrip;
   block: ShiftTimetableBlock | null;
+  blockTrips: ShiftTimetableTrip[];
+  blockAssignments: ShiftTimetableAssignmentHistory[];
+  blockDetailError: string | null;
   disabled: boolean;
   player: Player | null;
   avatarUrl: (userId: number) => string;
   onClose: () => void;
   onOpenPlayer: (userId: number) => void;
+  onSelectTrip: (tripId: string | number) => void;
   onOperation: (operation: Operation) => void;
+  recoveryCapabilities?: { refresh: boolean; fullReset: boolean } | null;
+  recoveryPending: boolean;
+  onRefreshRoute: () => void;
+  onRequestFullReset: () => void;
 }) {
   const operatorId = Number(trip.operatorRobloxUserId || 0);
   const mutable = ["scheduled", "reserved", "extra", "overdue"].includes(trip.status);
@@ -231,6 +259,49 @@ function TripInspector({
           <p>Operator & vehicle</p>
           {operatorId > 0 ? <button type="button" onClick={() => onOpenPlayer(operatorId)}><Avatar src={avatarUrl(operatorId)} alt="" /><span><strong>{trip.operatorDisplayName || player?.displayName || trip.operatorUsername || player?.username || `User ${operatorId}`}</strong><small>{trip.vehicle || trip.bus || "Waiting for vehicle"}</small></span><ChevronRight size={15} /></button> : <div><span className="timetable-trip-row__operator-empty"><UserRoundPlus /></span><span><strong>Needs operator</strong><small>Assign before departure</small></span></div>}
         </section>
+        {block ? (
+          <section className="timetable-block-schedule" aria-label="Complete block schedule">
+            <header>
+              <div>
+                <p>Complete block</p>
+                <h4>{block.publicId || `Block ${block.id}`}</h4>
+              </div>
+              <span>{blockTrips.length} {blockTrips.length === 1 ? "trip" : "trips"}</span>
+            </header>
+            {block.attentionReason ? <p className="timetable-block-schedule__attention"><AlertTriangle size={13} /> {attentionReasonLabel(block.attentionReason)}</p> : null}
+            <div className="timetable-block-schedule__list">
+              {blockTrips.map((item) => (
+                <button
+                  type="button"
+                  className={String(item.id) === String(trip.id) ? "is-current" : ""}
+                  key={item.id}
+                  onClick={() => onSelectTrip(item.id)}
+                  aria-current={String(item.id) === String(trip.id) ? "true" : undefined}
+                >
+                  <time dateTime={item.scheduledDepartureAt}>{formatLocalTime(item.scheduledDepartureAt)}</time>
+                  <span><strong>Route {item.routeCode}</strong><small>{item.origin || "Origin"} → {item.destination || "Destination"}</small></span>
+                  <span className={`is-${String(item.status)}`}>{tripStatusLabel(item.status)}</span>
+                  <ChevronRight size={13} />
+                </button>
+              ))}
+            </div>
+            {blockDetailError ? <p className="timetable-block-schedule__error"><AlertTriangle size={13} /> {blockDetailError}</p> : null}
+            {blockAssignments.length ? (
+              <div className="timetable-block-assignment-history">
+                <header><span>Assignment history</span><strong>{blockAssignments.length}</strong></header>
+                <div>
+                  {blockAssignments.map((assignment) => (
+                    <article key={assignment.id}>
+                      <Avatar src={avatarUrl(assignment.robloxUserId)} alt="" />
+                      <span><strong>{assignment.operatorUsername || `User ${assignment.robloxUserId}`}</strong><small>{assignment.routeCode ? `Route ${assignment.routeCode}` : "Block assignment"} · {formatLocalDateTime(assignment.updatedAt)}</small>{assignment.failureMessage || assignment.releaseReason ? <em>{assignment.failureMessage || assignment.releaseReason}</em> : null}</span>
+                      <b className={`is-${assignment.status}`}>{assignment.status.replace("_", " ")}</b>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </section>
+        ) : null}
         <section className="timetable-trip-inspector__facts">
           <div className="timetable-trip-inspector__fact--primary">
             <small>Current route stop</small>
@@ -256,6 +327,16 @@ function TripInspector({
             <button type="button" className="is-danger" disabled={disabled || !mutable} onClick={() => onOperation({ type: "cancel", trip })}><XCircle size={14} /> Cancel trip</button>
           </div>
         </section>
+        {operatorId > 0 && (recoveryCapabilities?.refresh || recoveryCapabilities?.fullReset) ? (
+          <section className="timetable-route-recovery">
+            <header><div><p>Supervisor recovery</p><h4>Route & destination system</h4></div><span>Audited</span></header>
+            <p>Use refresh for a blank destination board or stuck route UI. Full reset clears the active route state before the timetable is reapplied in game.</p>
+            <div>
+              {recoveryCapabilities.refresh ? <button type="button" disabled={disabled || recoveryPending} onClick={onRefreshRoute}><RefreshCw size={13} /> Refresh destination & route UI</button> : null}
+              {recoveryCapabilities.fullReset ? <button type="button" className="is-danger" disabled={disabled || recoveryPending} onClick={onRequestFullReset}><TimerReset size={13} /> Full route-system reset</button> : null}
+            </div>
+          </section>
+        ) : null}
         <section className="timetable-stop-times">
           <header><div><p>Stop timing</p><h4>Scheduled and actual</h4></div><span>{trip.stops?.length || 0} stops</span></header>
           {trip.stops?.length ? (
@@ -368,6 +449,48 @@ function OperationDialog({
   );
 }
 
+function RecentBlockAssignments({
+  assignments,
+  players,
+  avatarUrl,
+  onOpenAssignment,
+}: {
+  assignments: ShiftTimetableAssignmentHistory[];
+  players: Player[];
+  avatarUrl: (userId: number) => string;
+  onOpenAssignment: (assignment: ShiftTimetableAssignmentHistory) => void;
+}) {
+  const playerById = new Map(players.map((player) => [player.userId, player]));
+  if (!assignments.length) return null;
+  return (
+    <section className="timetable-recent-blocks" aria-label="Recent block assignments">
+      <header>
+        <div><p>Assignments</p><h3>Recent block assignments</h3></div>
+        <span>Live operators · select a block to inspect every trip</span>
+      </header>
+      <div className="timetable-recent-blocks__rail">
+        {assignments.slice(0, 12).map((assignment) => {
+          const operatorId = Number(assignment.robloxUserId);
+          const player = playerById.get(operatorId);
+          const state = assignment.releasedAt ? "released" : assignment.status;
+          return (
+            <button type="button" key={assignment.id} onClick={() => onOpenAssignment(assignment)}>
+              <Avatar src={avatarUrl(operatorId)} alt="" />
+              <span>
+                <small>{assignment.blockPublicId || (assignment.blockId ? `Block ${assignment.blockId}` : "Unblocked trip")}</small>
+                <strong>{player?.displayName || assignment.operatorUsername || player?.username || `User ${operatorId}`}</strong>
+                <span>{assignment.routeCode ? `Route ${assignment.routeCode}` : "Route pending"} · {formatLocalTime(assignment.expectedDepartureAt || assignment.createdAt)}</span>
+              </span>
+              <span className={`timetable-recent-blocks__state is-${state}`}><UserRoundCheck size={12} /> {assignment.releasedAt ? attentionReasonLabel(assignment.releaseReason) || "Released" : String(assignment.status).replace(/_/g, " ")}</span>
+              <ChevronRight size={14} />
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 export default function TimetableWorkspace({
   shiftId,
   serverKey,
@@ -376,7 +499,12 @@ export default function TimetableWorkspace({
   avatarUrl,
   onOpenPlayer,
   onAuthRequired,
+  focus = null,
+  presence,
+  recoveryPending = false,
+  onRecoverRoute,
 }: TimetableWorkspaceProps) {
+  const { theme } = useTheme();
   const { timeZone, label: timeZoneLabel, abbreviation } = useAccountTimeZone();
   const [timetable, setTimetable] = useState<ShiftDispatchTimetable | null>(null);
   const [loading, setLoading] = useState(true);
@@ -386,12 +514,18 @@ export default function TimetableWorkspace({
   const [routeFilter, setRouteFilter] = useState("all");
   const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
   const [selectedTripDetail, setSelectedTripDetail] = useState<ShiftTimetableTrip | null>(null);
+  const [selectedBlockDetail, setSelectedBlockDetail] = useState<Awaited<ReturnType<typeof getShiftDispatchTimetableBlock>> | null>(null);
+  const [selectedBlockRequestId, setSelectedBlockRequestId] = useState<string | null>(null);
+  const [blockDetailError, setBlockDetailError] = useState<string | null>(null);
   const [operation, setOperation] = useState<Operation | null>(null);
   const [operationPending, setOperationPending] = useState(false);
+  const [fullResetTarget, setFullResetTarget] = useState<{ userId: number; name: string } | null>(null);
   const [planEditorOpen, setPlanEditorOpen] = useState(false);
   const [clock, setClock] = useState(Date.now());
   const pollRunningRef = useRef(false);
   const detailRequestSequenceRef = useRef(0);
+  const handledFocusNonceRef = useRef<number | null>(null);
+  const selectedBlockRequestIdRef = useRef<string | null>(null);
 
   const load = useCallback(async (initial = false) => {
     if (pollRunningRef.current) return;
@@ -429,19 +563,18 @@ export default function TimetableWorkspace({
   }, [notice]);
 
   const tripsById = useMemo(() => new Map((timetable?.trips || []).map((trip) => [String(trip.id), trip])), [timetable?.trips]);
-  const groups = timetable?.groups || fallbackGroups(timetable?.trips || []);
+  const groups = useMemo(
+    () => buildTimetableBoardGroups(timetable?.trips || [], timetable?.blocks || []),
+    [timetable?.blocks, timetable?.trips],
+  );
   const selectedGroupInfo = GROUPS.find((group) => group.key === selectedGroup)!;
   const groupTrips = useMemo(() => (groups[selectedGroup] || []).map((id) => tripsById.get(String(id))).filter((trip): trip is ShiftTimetableTrip => Boolean(trip)).filter((trip) => routeFilter === "all" || trip.routeFamily === routeFilter).sort((left, right) => Date.parse(left.scheduledDepartureAt) - Date.parse(right.scheduledDepartureAt)), [groups, routeFilter, selectedGroup, tripsById]);
   const summarySelectedTrip = selectedTripId ? tripsById.get(selectedTripId) || null : null;
-  const selectedTrip = summarySelectedTrip
-    ? selectedTripDetail && String(selectedTripDetail.id) === selectedTripId
-      ? {
-          ...selectedTripDetail,
-          ...summarySelectedTrip,
-          stops: selectedTripDetail.stops ?? summarySelectedTrip.stops,
-        }
-      : summarySelectedTrip
-    : null;
+  const selectedTripFromBlock = selectedTripId ? selectedBlockDetail?.trips.find((trip) => String(trip.id) === selectedTripId) || null : null;
+  const selectedTripBase = summarySelectedTrip && selectedTripFromBlock
+    ? mergeTimetableTripDetail(summarySelectedTrip, selectedTripFromBlock)
+    : summarySelectedTrip || selectedTripFromBlock;
+  const selectedTrip = selectedTripBase ? mergeTimetableTripDetail(selectedTripBase, selectedTripDetail) : null;
   const blockById = useMemo(() => {
     const next = new Map<string, ShiftTimetableBlock>();
     (timetable?.blocks || []).forEach((block) => {
@@ -450,21 +583,96 @@ export default function TimetableWorkspace({
     });
     return next;
   }, [timetable?.blocks]);
+  const blockForTrip = useCallback((trip: ShiftTimetableTrip | null | undefined) => {
+    if (!trip) return null;
+    return blockById.get(timetableBlockKey(trip)) || (trip.blockPublicId ? blockById.get(String(trip.blockPublicId)) : null) || null;
+  }, [blockById]);
+  const summarySelectedBlock = blockForTrip(summarySelectedTrip);
+  const selectedBlock = selectedBlockDetail?.block || summarySelectedBlock;
+  const selectedBlockTrips = useMemo(
+    () => selectedBlockDetail && selectedBlock && String(selectedBlockDetail.block.id) === String(selectedBlock.id)
+      ? [...selectedBlockDetail.trips].sort((left, right) => Date.parse(left.scheduledDepartureAt) - Date.parse(right.scheduledDepartureAt))
+      : tripsForTimetableBlock(timetable?.trips || [], selectedBlock),
+    [selectedBlock, selectedBlockDetail, timetable?.trips],
+  );
   const playerById = useMemo(() => new Map(players.map((player) => [player.userId, player])), [players]);
+  const presenceById = useMemo(() => new Map(presence.map((player) => [Number(player.robloxUserId), player])), [presence]);
   const serviceState = timetable?.service.status || "not_started";
   const canStart = Boolean(timetable && ["published", "not_started"].includes(serviceState) && !stale && timetable.freshness !== "stale");
+
+  const requestSelectedBlock = useCallback((blockId: string | number | null | undefined) => {
+    if (blockId === null || blockId === undefined || String(blockId).trim() === "") return;
+    const normalized = String(blockId);
+    if (selectedBlockRequestIdRef.current === normalized) return;
+    selectedBlockRequestIdRef.current = normalized;
+    setSelectedBlockRequestId(normalized);
+    setSelectedBlockDetail(null);
+    setBlockDetailError(null);
+  }, []);
+
+  const closeTripInspector = useCallback(() => {
+    selectedBlockRequestIdRef.current = null;
+    setSelectedTripId(null);
+    setSelectedTripDetail(null);
+    setSelectedBlockRequestId(null);
+    setSelectedBlockDetail(null);
+    setBlockDetailError(null);
+  }, []);
 
   useEffect(() => {
     setSelectedTripId(null);
     setSelectedTripDetail(null);
+    setSelectedBlockDetail(null);
+    setSelectedBlockRequestId(null);
+    setBlockDetailError(null);
+    selectedBlockRequestIdRef.current = null;
   }, [serverKey, shiftId]);
 
   useEffect(() => {
-    if (selectedTripId && timetable && !tripsById.has(selectedTripId)) {
+    const existsInBlock = Boolean(selectedBlockDetail?.trips.some((trip) => String(trip.id) === selectedTripId));
+    const blockDetailPending = Boolean(selectedBlockRequestId && !selectedBlockDetail && !blockDetailError && !stale);
+    if (selectedTripId && timetable && !tripsById.has(selectedTripId) && !existsInBlock && !blockDetailPending) {
       setSelectedTripId(null);
       setSelectedTripDetail(null);
     }
-  }, [selectedTripId, timetable, tripsById]);
+  }, [blockDetailError, selectedBlockDetail?.trips, selectedBlockRequestId, selectedTripId, stale, timetable, tripsById]);
+
+  const selectTripInBoard = useCallback((trip: ShiftTimetableTrip) => {
+    setSelectedTripId(String(trip.id));
+    setRouteFilter(trip.routeFamily || "all");
+    const block = blockForTrip(trip);
+    requestSelectedBlock(block?.id ?? trip.blockDatabaseId ?? trip.blockId ?? null);
+    const priority: GroupKey[] = ["active", "attention", "needsOperator", "upcoming", "completed", "missedCancelled"];
+    const matchingGroup = priority.find((key) => groups[key].some((id) => String(id) === String(trip.id)));
+    if (matchingGroup) setSelectedGroup(matchingGroup);
+  }, [blockForTrip, groups, requestSelectedBlock]);
+
+  const openBlock = useCallback((block: ShiftTimetableBlock) => {
+    requestSelectedBlock(block.id);
+    const trip = representativeTripForBlock(timetable?.trips || [], block);
+    if (trip) selectTripInBoard(trip);
+    else setSelectedTripId(null);
+  }, [requestSelectedBlock, selectTripInBoard, timetable?.trips]);
+
+  useEffect(() => {
+    if (!focus || handledFocusNonceRef.current === focus.nonce || !timetable) return;
+    let trip = focus.tripId != null ? tripsById.get(String(focus.tripId)) || null : null;
+    if (!trip && focus.blockId != null) {
+      const block = blockById.get(String(focus.blockId));
+      if (block) {
+        openBlock(block);
+        handledFocusNonceRef.current = focus.nonce;
+        return;
+      }
+      handledFocusNonceRef.current = focus.nonce;
+      setSelectedTripId(null);
+      requestSelectedBlock(focus.blockId);
+      return;
+    }
+    if (!trip) return;
+    handledFocusNonceRef.current = focus.nonce;
+    selectTripInBoard(trip);
+  }, [blockById, focus, openBlock, requestSelectedBlock, selectTripInBoard, timetable, tripsById]);
 
   useEffect(() => {
     setSelectedTripDetail(null);
@@ -505,6 +713,42 @@ export default function TimetableWorkspace({
       window.clearInterval(interval);
     };
   }, [selectedTripId, serverKey, shiftId]);
+
+  useEffect(() => {
+    if (!selectedBlockRequestId || stale) return;
+    let disposed = false;
+    let controller: AbortController | null = null;
+
+    const refreshBlock = async () => {
+      controller?.abort();
+      controller = new AbortController();
+      try {
+        const response = await getShiftDispatchTimetableBlock(shiftId, selectedBlockRequestId, { signal: controller.signal });
+        if (!disposed && selectedBlockRequestIdRef.current === selectedBlockRequestId) {
+          setSelectedBlockDetail(response);
+          setBlockDetailError(null);
+          setSelectedTripId((current) => {
+            if (current && response.trips.some((trip) => String(trip.id) === current)) return current;
+            const representative = representativeTripForBlock(response.trips, response.block) || response.trips[0] || null;
+            return representative ? String(representative.id) : null;
+          });
+        }
+      } catch (nextError) {
+        if (!disposed && !isAbortError(nextError) && selectedBlockRequestIdRef.current === selectedBlockRequestId) {
+          if (nextError instanceof ShiftApiError && nextError.status === 401) onAuthRequired();
+          setBlockDetailError(nextError instanceof Error ? nextError.message : "The complete block schedule could not be refreshed.");
+        }
+      }
+    };
+
+    void refreshBlock();
+    const interval = window.setInterval(() => void refreshBlock(), 5_000);
+    return () => {
+      disposed = true;
+      controller?.abort();
+      window.clearInterval(interval);
+    };
+  }, [onAuthRequired, selectedBlockRequestId, shiftId, stale]);
 
   const applyTimetable = (next: ShiftDispatchTimetable) => {
     next.trips = supportedTrips(next.trips || []);
@@ -619,18 +863,53 @@ export default function TimetableWorkspace({
             <button type="button" className={routeFilter === "all" ? "is-active" : ""} onClick={() => setRouteFilter("all")}><Route size={14} /><span><strong>All routes</strong><small>{timetable.routeFamilies.length} families</small></span></button>
             {timetable.routeFamilies.map((route) => <article key={route.routeFamily} className={route.status === "paused" ? "is-paused" : ""}><button type="button" className={routeFilter === route.routeFamily ? "is-active" : ""} onClick={() => setRouteFilter(route.routeFamily)}><span className="timetable-route-strip__badge">{route.routeFamily}</span><span><strong>{formatDurationSeconds(route.headwaySeconds)} headway</strong><small>{typeof route.requiredBuses === "number" ? route.requiredBuses : "—"} buses · {route.outboundRouteCode}/{route.inboundRouteCode}</small></span></button><div><button type="button" disabled={stale} onClick={() => setOperation({ type: "headway", route })} title="Change future headway"><Clock3 size={13} /></button><button type="button" disabled={stale} onClick={() => setOperation({ type: "routeState", route, paused: route.status !== "paused" })} title={route.status === "paused" ? "Resume route family" : "Pause route family"}>{route.status === "paused" ? <Play size={13} /> : <Pause size={13} />}</button></div></article>)}
           </section>
+          <RecentBlockAssignments
+            assignments={timetable.recentAssignments || []}
+            players={players}
+            avatarUrl={avatarUrl}
+            onOpenAssignment={(assignment) => {
+              const trip = assignment.tripId != null ? tripsById.get(String(assignment.tripId)) || null : null;
+              if (trip) {
+                selectTripInBoard(trip);
+                return;
+              }
+              const block = assignment.blockId != null ? blockById.get(String(assignment.blockId)) || null : assignment.blockPublicId ? blockById.get(String(assignment.blockPublicId)) || null : null;
+              if (block) {
+                openBlock(block);
+                return;
+              }
+              if (assignment.blockId != null) {
+                setSelectedTripId(null);
+                requestSelectedBlock(assignment.blockId);
+              }
+            }}
+          />
           <section className={`timetable-board${selectedTrip ? " has-inspector" : ""}`}>
             <div className="timetable-board__main">
               <nav className="timetable-group-tabs" aria-label="Trip groups">{GROUPS.map((group) => <button type="button" className={selectedGroup === group.key ? "is-active" : ""} key={group.key} onClick={() => setSelectedGroup(group.key)}><span>{group.label}</span><strong>{groups[group.key]?.length || 0}</strong></button>)}</nav>
               <header className="timetable-group-header"><div><h3>{selectedGroupInfo.label}</h3><p>{selectedGroupInfo.description}</p></div><span>{groupTrips.length} shown</span></header>
-              <div className="timetable-trip-list">{groupTrips.length ? groupTrips.map((trip) => { const player = playerById.get(Number(trip.operatorRobloxUserId || 0)) || null; return <TripRow key={trip.id} trip={trip} player={player} selected={String(trip.id) === selectedTripId} avatarUrl={avatarUrl} onSelect={() => setSelectedTripId(String(trip.id))} onOpenPlayer={onOpenPlayer} />; }) : <div className="timetable-empty-inline"><CircleGauge /><strong>No trips in this group</strong><span>Change the route filter or choose another operating group.</span></div>}</div>
+              <div className="timetable-trip-list">{groupTrips.length ? groupTrips.map((trip) => { const player = playerById.get(Number(trip.operatorRobloxUserId || 0)) || null; const block = blockForTrip(trip); return <TripRow key={trip.id} trip={trip} attentionReason={selectedGroup === "attention" ? block?.attentionReason : null} player={player} selected={String(trip.id) === selectedTripId} avatarUrl={avatarUrl} onSelect={() => selectTripInBoard(trip)} onOpenPlayer={onOpenPlayer} />; }) : <div className="timetable-empty-inline"><CircleGauge /><strong>No trips in this group</strong><span>Change the route filter or choose another operating group.</span></div>}</div>
             </div>
-            {selectedTrip ? <TripInspector trip={selectedTrip} block={selectedTrip.blockId ? blockById.get(String(selectedTrip.blockId)) || null : selectedTrip.blockDatabaseId ? blockById.get(String(selectedTrip.blockDatabaseId)) || null : null} disabled={stale} player={playerById.get(Number(selectedTrip.operatorRobloxUserId || 0)) || null} avatarUrl={avatarUrl} onClose={() => setSelectedTripId(null)} onOpenPlayer={onOpenPlayer} onOperation={setOperation} /> : null}
+            {selectedTrip ? <TripInspector trip={selectedTrip} block={selectedBlock} blockTrips={selectedBlockTrips} blockAssignments={selectedBlockDetail?.assignments || []} blockDetailError={blockDetailError} disabled={stale} player={playerById.get(Number(selectedTrip.operatorRobloxUserId || 0)) || null} avatarUrl={avatarUrl} onClose={closeTripInspector} onOpenPlayer={onOpenPlayer} onSelectTrip={(tripId) => { const next = tripsById.get(String(tripId)) || selectedBlockDetail?.trips.find((item) => String(item.id) === String(tripId)); if (next) selectTripInBoard(next); }} onOperation={setOperation} recoveryCapabilities={presenceById.get(Number(selectedTrip.operatorRobloxUserId || 0))?.capabilities?.routeRecovery || null} recoveryPending={recoveryPending} onRefreshRoute={() => { const userId = Number(selectedTrip.operatorRobloxUserId || 0); if (userId > 0) onRecoverRoute?.(userId, "refresh"); }} onRequestFullReset={() => { const userId = Number(selectedTrip.operatorRobloxUserId || 0); if (userId > 0) setFullResetTarget({ userId, name: selectedTrip.operatorDisplayName || selectedTrip.operatorUsername || playerById.get(userId)?.displayName || playerById.get(userId)?.username || `User ${userId}` }); }} /> : null}
           </section>
         </> : null}
       </div>
 
       {operation ? <OperationDialog operation={operation} players={players} pending={operationPending} onClose={() => !operationPending && setOperation(null)} onPreviewRetime={previewRetime} onSubmit={(values, confirmConflicts) => void submitOperation(values, confirmConflicts)} /> : null}
+      {fullResetTarget ? createPortal(
+        <div className={`timetable-modal-backdrop ${theme === "light" ? "theme-light" : "theme-dark"}`} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !recoveryPending) setFullResetTarget(null); }}>
+          <section className="timetable-operation-dialog" role="dialog" aria-modal="true" aria-labelledby="route-recovery-title">
+            <header><div><p>Supervisor recovery</p><h3 id="route-recovery-title">Reset {fullResetTarget.name}&apos;s route system?</h3><span>This is a confirmed, audited recovery action.</span></div><button type="button" onClick={() => !recoveryPending && setFullResetTarget(null)} aria-label="Close"><X /></button></header>
+            <div className="timetable-operation-dialog__body timetable-recovery-confirmation">
+              <AlertTriangle size={24} />
+              <div><strong>Full route-system reset</strong><p>The game will temporarily clear the route, reset route progress and route statistics, dismiss the completion screen, refresh the destination board, and reapply the operator&apos;s current timetable assignment.</p></div>
+              <p>The worker revalidates the operator, bus, scheduled trip, and block before changing anything. If any target changed, the command fails without applying a partial reset.</p>
+            </div>
+            <footer><button type="button" className="timetable-button timetable-button--secondary" disabled={recoveryPending} onClick={() => setFullResetTarget(null)}>Keep current state</button><button type="button" className="timetable-button timetable-button--danger" disabled={recoveryPending} onClick={() => { onRecoverRoute?.(fullResetTarget.userId, "full_reset"); setFullResetTarget(null); }}>{recoveryPending ? "Queuing…" : "Confirm full reset"}</button></footer>
+          </section>
+        </div>,
+        document.body,
+      ) : null}
       {planEditorOpen ? <TimetablePlanEditor shiftId={shiftId} disabled={stale} onClose={() => setPlanEditorOpen(false)} onChanged={() => void load(false)} /> : null}
       {serverKey && timetable?.serverKey && serverKey !== timetable.serverKey ? <div className="timetable-server-warning"><AlertTriangle /> Timetable data belongs to a replaced server. Refreshing…</div> : null}
     </main>

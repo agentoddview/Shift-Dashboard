@@ -141,10 +141,17 @@
 .operator-assignment__identity h1 { margin: 5px 0 3px; font-size: clamp(24px, 2.5vw, 38px); line-height: 1; letter-spacing: -.045em; }
 .operator-assignment__identity p { margin: 0; color: var(--op-muted); font-size: 13px; }
 .operator-assignment__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 20px; }
-.operator-assignment__facts span { min-width: 0; padding: 10px 0; border-bottom: 1px solid var(--op-border); }
+.operator-assignment__facts > span,
+.operator-assignment__facts > button { min-width: 0; padding: 10px 0; border: 0; border-bottom: 1px solid var(--op-border); color: inherit; text-align: left; background: transparent; }
+.operator-assignment__facts > button { cursor: pointer; }
+.operator-assignment__facts > button:disabled { cursor: default; }
+.operator-assignment__facts > button:not(:disabled):hover strong { color: #65b1ff; }
+.operator-assignment__facts > button:focus-visible { outline: 2px solid var(--op-accent); outline-offset: 3px; border-radius: 4px; }
 .operator-assignment__facts small,
 .operator-next-action__timing small { display: block; color: var(--op-muted); font-size: 9px; text-transform: uppercase; }
 .operator-assignment__facts strong { display: block; overflow: hidden; margin-top: 3px; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.operator-assignment__schedule em { display: flex; align-items: center; gap: 3px; margin-top: 4px; color: #65b1ff; font-size: 8px; font-style: normal; font-weight: 700; text-transform: uppercase; }
+.operator-assignment__schedule em svg { width: 10px; height: 10px; }
 .operator-assignment > :last-child { margin-right: 24px; }
 .operator-assignment__free { display: flex; min-width: 110px; align-items: center; flex-direction: column; gap: 5px; color: var(--op-muted); text-align: center; }
 .operator-assignment__free svg { width: 28px; color: var(--op-accent); }
@@ -230,6 +237,12 @@
 .operator-following-trip { grid-area: following; padding: 18px; }
 .operator-following-trip strong { display: block; margin-top: 8px; font-size: 15px; }
 .operator-following-trip p { margin: 6px 0 0; color: var(--op-muted); font-size: 11px; }
+.operator-following-trip.is-actionable { position: relative; width: 100%; color: var(--op-text); text-align: left; cursor: pointer; transition: border-color 180ms ease, background 180ms ease; }
+.operator-following-trip.is-actionable:hover { border-color: rgb(22 134 255 / 58%); background: color-mix(in srgb, var(--op-panel) 90%, var(--op-accent)); }
+.operator-following-trip.is-actionable:focus-visible { outline: 2px solid var(--op-accent); outline-offset: 2px; }
+.operator-following-trip.is-actionable > svg { position: absolute; top: 50%; right: 16px; width: 16px; color: #65b1ff; transform: translateY(-50%); }
+.operator-following-trip.is-actionable strong,
+.operator-following-trip.is-actionable p { padding-right: 24px; }
 
 .operator-page-heading { display: flex; align-items: end; justify-content: space-between; gap: 24px; padding: 16px 0 22px; border-bottom: 1px solid var(--op-border); }
 .operator-page-heading h1 { margin: 6px 0 4px; font-size: clamp(30px, 4vw, 50px); letter-spacing: -.055em; }

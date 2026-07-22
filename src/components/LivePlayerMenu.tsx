@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { Bus, Clock3, Crosshair, MapPin, MessagesSquare, TriangleAlert, X } from "lucide-react";
+import { Bus, CalendarClock, Clock3, Crosshair, MapPin, MessagesSquare, TriangleAlert, X } from "lucide-react";
 import { shouldIncludeRunInRouteRunsList } from "../api/routeRuns";
 import type { Player } from "../dashboard";
 import { useRouteRuns } from "../hooks/useRouteRuns";
@@ -28,6 +28,7 @@ export type LivePlayerMenuProps = {
   conversationUnreadCount?: number;
   conversationHasUnreadAlert?: boolean;
   onOpenConversation?: () => void;
+  onOpenTimetable?: (focus: { tripId?: string | number | null; blockId?: string | null }) => void;
 };
 
 const hasValue = (value: string | null | undefined) => typeof value === "string" && value.trim().length > 0;
@@ -81,6 +82,7 @@ export const LivePlayerMenu: React.FC<LivePlayerMenuProps> = ({
   conversationUnreadCount = 0,
   conversationHasUnreadAlert = false,
   onOpenConversation,
+  onOpenTimetable,
 }) => {
   const { theme } = useTheme();
   const {
@@ -273,7 +275,10 @@ export const LivePlayerMenu: React.FC<LivePlayerMenuProps> = ({
               <section className={`live-player-menu__schedule live-player-menu__schedule--${scheduleTone}`} aria-label="Schedule adherence">
                 <header className="live-player-menu__schedule-header">
                   <span><Clock3 size={14} /> Schedule</span>
-                  <strong>{scheduleStatusLabel}</strong>
+                  <span className="live-player-menu__schedule-header-actions">
+                    <strong>{scheduleStatusLabel}</strong>
+                    {onOpenTimetable ? <button type="button" onClick={() => onOpenTimetable({ tripId: timetable.tripId, blockId: timetable.blockId })}><CalendarClock size={13} /> Full block</button> : null}
+                  </span>
                 </header>
                 <div className="live-player-menu__schedule-primary">
                   <div>

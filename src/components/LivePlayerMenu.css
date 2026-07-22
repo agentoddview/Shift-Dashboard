@@ -294,6 +294,10 @@
 }
 
 .live-player-menu__schedule-header strong { color: var(--schedule-tone); }
+.live-player-menu__schedule-header-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: 7px; }
+.live-player-menu__schedule-header-actions button { min-height: 30px; display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; border: 1px solid color-mix(in srgb, var(--schedule-tone) 38%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--schedule-tone) 8%, transparent); color: var(--text); cursor: pointer; font-size: 9px; font-weight: 700; white-space: nowrap; transition: border-color 170ms ease, background-color 170ms ease; }
+.live-player-menu__schedule-header-actions button:hover { border-color: var(--schedule-tone); background: color-mix(in srgb, var(--schedule-tone) 15%, transparent); }
+.live-player-menu__schedule-header-actions button:focus-visible { outline: 2px solid var(--schedule-tone); outline-offset: 2px; }
 .live-player-menu__schedule-primary > div,
 .live-player-menu__schedule-next > div { min-width: 0; display: grid; gap: 3px; }
 .live-player-menu__schedule-primary small,

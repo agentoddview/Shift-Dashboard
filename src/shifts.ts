@@ -156,6 +156,12 @@ export type ShiftPlayerPresence = {
   awaitingRouteAssignment?: boolean | null;
   routeAssignmentReady?: boolean | null;
   routeAssignment?: ShiftRouteAssignment | null;
+  capabilities?: {
+    routeRecovery?: {
+      refresh: boolean;
+      fullReset: boolean;
+    };
+  } | null;
   timetable?: ShiftPlayerTimetableSummary | null;
   conversation?: ShiftConversationSummary | null;
   status?: string | null;
@@ -257,7 +263,8 @@ export type ShiftPlayerActionName =
   | "bring_player_to_self"
   | "spawn_bus"
   | "set_team"
-  | "kick";
+  | "kick"
+  | "recover_route_system";
 
 export type ShiftPlayerActionStatus = ShiftRouteAssignmentStatus;
 
@@ -299,7 +306,9 @@ export type ShiftPlayerActionRequest =
       replaceExisting: boolean;
     }
   | { action: "set_team"; team: "Bus Operator" | "Passenger" | "Transit Police" }
-  | { action: "kick"; reason?: string };
+  | { action: "kick"; reason?: string }
+  | { action: "recover_route_system"; mode: "refresh" }
+  | { action: "recover_route_system"; mode: "full_reset"; confirmReset: true };
 
 export type ShiftConversationMessageKind = "message" | "warning" | "alert";
 export type ShiftConversationDeliveryStatus =
@@ -587,6 +596,42 @@ export type ShiftTimetableBlock = {
   tripIds?: Array<string | number>;
 };
 
+export type ShiftTimetableAssignmentHistory = {
+  id: number;
+  shiftId: string;
+  planId: number;
+  tripId: number | null;
+  tripPublicId: string | null;
+  blockId: number | null;
+  blockPublicId: string | null;
+  robloxUserId: number;
+  operatorUsername: string | null;
+  routeCode: string | null;
+  serverKey: string | null;
+  moderationBatchId: string | null;
+  idempotencyKey: string | null;
+  status: "reserved" | "queued" | "picked_up" | "applied" | "failed" | "expired" | "cancelled";
+  failureCode: string | null;
+  failureMessage: string | null;
+  expectedVehicle: string | null;
+  expectedDepartureAt: string | null;
+  createdByUserId: number | null;
+  createdAt: string;
+  updatedAt: string;
+  releasedAt: string | null;
+  releaseReason: string | null;
+};
+
+export type ShiftTimetableService = {
+  id?: string | null;
+  status: ShiftTimetablePlanStatus | "not_started" | string;
+  version: number;
+  startedAt?: string | null;
+  firstDepartureAt?: string | null;
+  horizonEndsAt?: string | null;
+  leadTimeSeconds: number;
+};
+
 export type ShiftTimetableRouteFamily = {
   routeFamily: string;
   outboundRouteCode: string;
@@ -606,15 +651,7 @@ export type ShiftDispatchTimetable = {
   serverKey: string | null;
   generatedAt: string;
   freshness: "fresh" | "stale" | string;
-  service: {
-    id?: string | null;
-    status: ShiftTimetablePlanStatus | "not_started" | string;
-    version: number;
-    startedAt?: string | null;
-    firstDepartureAt?: string | null;
-    horizonEndsAt?: string | null;
-    leadTimeSeconds: number;
-  };
+  service: ShiftTimetableService;
   summary: {
     requiredBuses: number;
     activeBuses: number;
@@ -628,6 +665,7 @@ export type ShiftDispatchTimetable = {
   routeFamilies: ShiftTimetableRouteFamily[];
   blocks: ShiftTimetableBlock[];
   trips: ShiftTimetableTrip[];
+  recentAssignments?: ShiftTimetableAssignmentHistory[];
   groups: {
     needsOperator: Array<string | number>;
     active: Array<string | number>;
@@ -1148,6 +1186,22 @@ export async function getShiftDispatchTimetableTrip(
     service: ShiftDispatchTimetable["service"];
   }>(
     `/shifts/${encodeURIComponent(id)}/dispatch/timetable/trips/${encodeURIComponent(tripId)}`,
+    options,
+  );
+}
+
+export async function getShiftDispatchTimetableBlock(
+  id: string,
+  blockId: string | number,
+  options: { signal?: AbortSignal } = {},
+) {
+  return fetchShiftJson<{
+    block: ShiftTimetableBlock;
+    trips: ShiftTimetableTrip[];
+    assignments: ShiftTimetableAssignmentHistory[];
+    service: ShiftTimetableService;
+  }>(
+    `/shifts/${encodeURIComponent(id)}/dispatch/timetable/blocks/${encodeURIComponent(blockId)}`,
     options,
   );
 }

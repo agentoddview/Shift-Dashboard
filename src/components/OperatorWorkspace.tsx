@@ -256,9 +256,10 @@ function DataValue({ label, value, icon }: { label: string; value: string; icon:
   return <div className="operator-data-value"><span>{icon}{label}</span><strong>{value}</strong></div>;
 }
 
-function TripSummary({ trip, label }: { trip: ShiftTimetableTrip | null; label: string }) {
+export function TripSummary({ trip, label, onOpenTimetable }: { trip: ShiftTimetableTrip | null; label: string; onOpenTimetable?: () => void }) {
   if (!trip) return <div className="operator-following-trip"><span>{label}</span><strong>No following trip assigned</strong><p>Dispatch will publish the next movement when available.</p></div>;
-  return <div className="operator-following-trip"><span>{label}</span><strong>Route {trip.routeCode} · {formatLocalTime(trip.scheduledDepartureAt)}</strong><p>{trip.origin || "Origin"} → {trip.destination || "Destination"}</p></div>;
+  if (!onOpenTimetable) return <div className="operator-following-trip"><span>{label}</span><strong>Route {trip.routeCode} · {formatLocalTime(trip.scheduledDepartureAt)}</strong><p>{trip.origin || "Origin"} → {trip.destination || "Destination"}</p></div>;
+  return <button type="button" className="operator-following-trip is-actionable" onClick={onOpenTimetable}><span>{label}</span><strong>Route {trip.routeCode} · {formatLocalTime(trip.scheduledDepartureAt)}</strong><p>{trip.origin || "Origin"} → {trip.destination || "Destination"}</p><ChevronRight aria-hidden="true" /></button>;
 }
 
 function StopRow({ stop, current, next, eta }: { stop: ShiftTimetableStopTime; current: boolean; next: boolean; eta?: string | null }) {
@@ -594,7 +595,7 @@ export function OperatorWorkspace({
             <section className="operator-assignment" aria-label="Current assignment">
               <div className="operator-assignment__media"><BusVisual value={displayBus} label={busName} source={data.bus?.imageUrl} /><span>{busName}</span></div>
               <div className="operator-assignment__identity"><span>Current assignment</span><h1>{freeDrive ? "Free Drive" : trip ? `Route ${trip.routeCode}` : data.presence?.routeCode ? `Route ${data.presence.routeCode}` : "Awaiting route"}</h1><p>{freeDrive ? "Unscheduled operation" : trip ? `${trip.origin || "Origin"} → ${trip.destination || "Destination"}` : "Dispatcher must select route"}</p></div>
-              <div className="operator-assignment__facts"><span><small>Bus</small><strong>{busName}</strong></span><span><small>Vehicle</small><strong>{vehicleId}</strong></span><span><small>Block / trip</small><strong>{trip?.blockPublicId || trip?.blockId || "N/A"} · {trip?.publicId || trip?.id || "N/A"}</strong></span><span><small>State</small><strong>{routeMode(data)}</strong></span></div>
+              <div className="operator-assignment__facts"><span><small>Bus</small><strong>{busName}</strong></span><span><small>Vehicle</small><strong>{vehicleId}</strong></span><button type="button" className="operator-assignment__schedule" disabled={!trip} onClick={() => trip && changeTab("timetable")}><small>Block / trip</small><strong>{trip?.blockPublicId || trip?.blockId || "N/A"} · {trip?.publicId || trip?.id || "N/A"}</strong>{trip ? <em>View timetable <ChevronRight /></em> : null}</button><span><small>State</small><strong>{routeMode(data)}</strong></span></div>
               {!freeDrive ? <RouteProgressRing snapshot={progress} size={82} strokeWidth={8} label="Route completion" /> : <div className="operator-assignment__free"><Navigation /><strong>Free Drive</strong><span>No schedule completion</span></div>}
             </section>
 
@@ -630,7 +631,7 @@ export function OperatorWorkspace({
                 <header className="operator-section-heading"><div><span>Dispatch</span><h2>Latest message</h2></div>{data.conversation?.unreadCount ? <b>{data.conversation.unreadCount} unread</b> : null}</header>
                 {data.conversation?.lastMessage ? <button type="button" onClick={() => changeTab("messages")}><Avatar src={messageAvatar(data.conversation.lastMessage.senderRobloxUserId)} alt="" /><span><strong>{data.conversation.lastMessage.senderKind === "dispatcher" ? "🦺 " : ""}{data.conversation.lastMessage.senderDisplayName || data.conversation.lastMessage.senderUsername || "Dispatch"}</strong><p>{data.conversation.lastMessage.text}</p></span><ChevronRight /></button> : <p>No messages from Dispatch.</p>}
               </section>
-              <TripSummary trip={following} label="Following trip" />
+              <TripSummary trip={following} label="Following trip" onOpenTimetable={() => changeTab("timetable")} />
             </div>
           </div>
         ) : null}

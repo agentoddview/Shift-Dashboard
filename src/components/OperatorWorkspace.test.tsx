@@ -6,7 +6,7 @@ import type {
   ShiftTimetableTrip,
 } from "../shifts";
 import { OperatorConversation } from "./OperatorConversation";
-import { applicableHold, canPollOperatorTrail, stateCopy } from "./OperatorWorkspace";
+import { applicableHold, canPollOperatorTrail, stateCopy, TripSummary } from "./OperatorWorkspace";
 
 const now = Date.parse("2026-07-20T14:00:00.000Z");
 
@@ -41,6 +41,14 @@ function envelope(currentTrip: ShiftTimetableTrip, overrides: Partial<ShiftOpera
 }
 
 describe("operator next action", () => {
+  it("opens the operator timetable from the following-trip schedule card", () => {
+    const onOpenTimetable = vi.fn();
+    render(<TripSummary trip={trip({ routeCode: "1053" })} label="Following trip" onOpenTimetable={onOpenTimetable} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /following trip/i }));
+    expect(onOpenTimetable).toHaveBeenCalledTimes(1);
+  });
+
   it("pairs a next-stop title with that stop's scheduled time", () => {
     const data = envelope(trip({
       currentStop: "Lebanon@Salem",
